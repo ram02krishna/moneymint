@@ -1,0 +1,18 @@
+# <type>(<scope>): <short lowercase description>
+#
+# Examples:
+#   feat(ui): add responsive navbar
+#   fix(auth): resolve login validation error
+#   refactor(api): simplify user service
+#   style(dashboard): improve card spacing
+#   docs(readme): update installation instructions
+#   test(auth): add login unit tests
+#   chore(deps): update npm packages
+#
+# Types: feat | fix | docs | style | refactor | test | chore | perf | build | ci
+# Scopes: ui | frontend | backend | mobile | auth | api | split | budget | goals | deps | git | readme
+# Rules:
+#   - Use lowercase for type, scope, and subject
+#   - Start subject with a present-tense imperative verb (add, fix, update, remove)
+#   - Keep the subject short (around 50 chars, max 72) and do not end with a period
+#   - One logical change per commit; add a blank line and body only when explanation is needed

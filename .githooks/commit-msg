@@ -1,0 +1,46 @@
+#!/bin/sh
+# Enforce Conventional Commits format: <type>(<scope>): <lowercase short description>
+
+MSG_FILE="$1"
+FIRST_LINE=$(head -n 1 "$MSG_FILE" | tr -d '\r')
+
+# Allow Git-generated merge, revert, fixup, and squash commits
+case "$FIRST_LINE" in
+  Merge\ *|Revert\ *|fixup!\ *|squash!\ *)
+    exit 0
+    ;;
+esac
+
+PATTERN='^(feat|fix|docs|style|refactor|test|chore|perf|build|ci)\([a-z0-9][a-z0-9,._-]*\): [a-z0-9][^A-Z]*$'
+
+if ! printf '%s\n' "$FIRST_LINE" | LC_ALL=C grep -Eq "$PATTERN"; then
+  echo ""
+  echo "Invalid commit message: \"$FIRST_LINE\""
+  echo ""
+  echo "Expected lowercase format: <type>(<scope>): <short description>"
+  echo "Examples:"
+  echo "  feat(ui): add responsive navbar"
+  echo "  fix(auth): resolve login validation error"
+  echo "  refactor(api): simplify user service"
+  echo "  docs(readme): update installation instructions"
+  echo ""
+  echo "Allowed types: feat, fix, docs, style, refactor, test, chore, perf, build, ci"
+  exit 1
+fi
+
+case "$FIRST_LINE" in
+  *.)
+    echo ""
+    echo "Invalid commit message: remove the trailing period from \"$FIRST_LINE\""
+    exit 1
+    ;;
+esac
+
+LENGTH=${#FIRST_LINE}
+if [ "$LENGTH" -gt 72 ]; then
+  echo ""
+  echo "Invalid commit message: first line is $LENGTH chars (max 72; aim for ~50)"
+  exit 1
+fi
+
+exit 0
