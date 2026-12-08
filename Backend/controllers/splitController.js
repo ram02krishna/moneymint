@@ -165,11 +165,47 @@ exports.getSplitDashboard = asyncHandler(async (req, res) => {
     balance: pairwiseBalance({ expenses: allExpenses, settlements: allSettlements, me, friend: friendRef(fr) }),
   }));
 
+  // Sum owed / owing across all counterparties (both personal friends and group-only members)
+  const counterparties = [];
+  const addCounterparty = (party) => {
+    if (!party || sameParty(party, me)) return;
+    const ref = {
+      id: party.user ? idString(party.user) : null,
+      email: party.email ? party.email.toLowerCase() : null,
+      name: party.name ? party.name.trim() : null,
+    };
+    if (!ref.id && !ref.email && !ref.name) return;
+    const existing = counterparties.find(
+      (c) =>
+        (ref.id && c.id && ref.id === c.id) ||
+        (ref.email && c.email && ref.email === c.email) ||
+        (!ref.id && !ref.email && !c.id && !c.email && ref.name && c.name && ref.name.toLowerCase() === c.name.toLowerCase()),
+    );
+    if (existing) {
+      if (!existing.id && ref.id) existing.id = ref.id;
+      if (!existing.email && ref.email) existing.email = ref.email;
+      if (!existing.name && ref.name) existing.name = ref.name;
+    } else {
+      counterparties.push(ref);
+    }
+  };
+
+  enrichedFriends.forEach((fr) => addCounterparty({ user: fr.friendUser, email: fr.email, name: fr.name }));
+  allExpenses.forEach((exp) => {
+    (exp.paidBy || []).forEach(addCounterparty);
+    (exp.participants || []).forEach(addCounterparty);
+  });
+  allSettlements.forEach((s) => {
+    addCounterparty(s.payer);
+    addCounterparty(s.payee);
+  });
+
   let youOweCents = 0;
   let youAreOwedCents = 0;
-  enrichedFriends.forEach((fr) => {
-    if (fr.balance > 0) youAreOwedCents += toCents(fr.balance);
-    else if (fr.balance < 0) youOweCents += toCents(-fr.balance);
+  counterparties.forEach((ref) => {
+    const bal = pairwiseBalance({ expenses: allExpenses, settlements: allSettlements, me, friend: ref });
+    if (bal > 0) youAreOwedCents += toCents(bal);
+    else if (bal < 0) youOweCents += toCents(-bal);
   });
 
   res.status(200).json({
@@ -1152,12 +1188,15 @@ exports.getSplitAnalytics = asyncHandler(async (req, res) => {
 
   const groupSpending = Object.values(groupSpendingMap)
     .filter((g) => g.totalSpent > 0)
-    .map((g) => ({ ...g, totalSpent: round2(g.totalSpent), userPaid: round2(g.userPaid), userShare: round2(g.userShare) }));
+    .map((g) => ({ ...g, totalSpent: round2(g.totalSpent), userPaid: round2(g.userPaid), userShare: round2(g.userShare) }))
+    .sort((a, b) => b.totalSpent - a.totalSpent);
 
-  const categoryDistribution = Object.entries(categoryMap).map(([category, amount]) => ({
-    category,
-    amount: round2(amount),
-  }));
+  const categoryDistribution = Object.entries(categoryMap)
+    .map(([category, amount]) => ({
+      category,
+      amount: round2(amount),
+    }))
+    .sort((a, b) => b.amount - a.amount);
 
   const monthlyTrend = Object.keys(monthlyMap)
     .sort()
