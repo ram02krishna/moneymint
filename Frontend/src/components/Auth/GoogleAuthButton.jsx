@@ -48,6 +48,8 @@ const GoogleAuthButton = ({ text = "continue_with", onError }) => {
         size="large"
         width={String(Math.min(340, window.innerWidth - 64))}
         theme={theme === "dark" ? "filled_black" : "outline"}
+        use_fedcm_for_button
+        use_fedcm_for_prompt
       />
     </div>
   );
