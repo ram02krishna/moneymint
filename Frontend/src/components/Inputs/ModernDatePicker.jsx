@@ -54,16 +54,18 @@ const ModernDatePicker = ({
   };
 
   const [currentMonth, setCurrentMonth] = useState(getInitialMonth);
+  const [prevValue, setPrevValue] = useState(value);
 
   const selectedDate = parseLocalDate(value);
 
   // Sync calendar view when value prop changes
-  useEffect(() => {
+  if (value !== prevValue) {
+    setPrevValue(value);
     const parsed = parseLocalDate(value);
     if (parsed) {
       setCurrentMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
     }
-  }, [value]);
+  }
 
   // Position calculation with viewport boundary clamping & auto-flip
   const updateCoords = useCallback(() => {
@@ -113,11 +115,9 @@ const ModernDatePicker = ({
     });
   }, []);
 
-  // Update position on open, scroll, or resize; close on outside click or Escape
+  // Update position on scroll or resize; close on outside click or Escape
   useEffect(() => {
     if (!isOpen) return;
-
-    updateCoords();
 
     const handleScroll = () => updateCoords();
     const handleResize = () => updateCoords();
@@ -225,7 +225,10 @@ const ModernDatePicker = ({
       <div className="relative" ref={triggerRef}>
         <button
           type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
+          onClick={() => {
+            if (!isOpen) updateCoords();
+            setIsOpen((prev) => !prev);
+          }}
           aria-haspopup="dialog"
           aria-expanded={isOpen}
           className={`input-box !justify-start text-left cursor-pointer ${isOpen ? "!border-purple-600" : ""} ${error ? "!border-red-400" : ""}`}

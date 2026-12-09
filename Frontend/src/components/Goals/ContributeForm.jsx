@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { addThousandsSeparator } from "../../utils/helper";
+import { EmojiIcon } from "../ui/AppIcon";
 
 const ContributeForm = ({ goal, onSave, onCancel }) => {
   const [mode, setMode] = useState("deposit");
@@ -30,7 +31,7 @@ const ContributeForm = ({ goal, onSave, onCancel }) => {
   return (
     <form onSubmit={submit} noValidate>
       <div className="flex items-center gap-4 mb-6 p-4 rounded-2xl bg-purple-50 dark:bg-purple-900/20">
-        <span className="text-3xl">{goal.icon}</span>
+        <span className="text-3xl"><EmojiIcon emoji={goal.icon} /></span>
         <div className="min-w-0">
           <p className="font-bold text-gray-900 dark:text-white truncate">{goal.title}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">

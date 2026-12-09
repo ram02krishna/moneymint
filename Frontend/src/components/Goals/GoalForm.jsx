@@ -1,8 +1,22 @@
 import { useState } from "react";
 import { toInputDate } from "../../utils/helper";
 import ModernDatePicker from "../Inputs/ModernDatePicker";
+import { EmojiIcon } from "../ui/AppIcon";
 
-const ICONS = ["🎯", "🏠", "🚗", "✈️", "💻", "📱", "🎓", "💍", "🏖️", "🛡️", "🎁", "💰"];
+const ICONS = [
+  { emoji: "🎯", label: "Target / Goal" },
+  { emoji: "🏠", label: "Home / Property" },
+  { emoji: "🚗", label: "Car / Vehicle" },
+  { emoji: "✈️", label: "Travel / Flight" },
+  { emoji: "💻", label: "Laptop / Tech" },
+  { emoji: "📱", label: "Phone / Gadget" },
+  { emoji: "🎓", label: "Education" },
+  { emoji: "💍", label: "Wedding / Jewelry" },
+  { emoji: "🏖️", label: "Vacation" },
+  { emoji: "🛡️", label: "Emergency Fund" },
+  { emoji: "🎁", label: "Gift / Celebration" },
+  { emoji: "💰", label: "Savings / Wealth" },
+];
 
 const GoalForm = ({ onSave, onCancel, editingData = null }) => {
   const [form, setForm] = useState(() => ({
@@ -13,6 +27,8 @@ const GoalForm = ({ onSave, onCancel, editingData = null }) => {
   }));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [hoveredLabel, setHoveredLabel] = useState("");
+  const activeIconLabel = hoveredLabel || ICONS.find((i) => i.emoji === form.icon)?.label || "";
 
   const set = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -49,22 +65,40 @@ const GoalForm = ({ onSave, onCancel, editingData = null }) => {
 
   return (
     <form onSubmit={submit} noValidate>
-      <p className="field-label mb-2">Pick an icon</p>
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <p className="field-label !mb-0">Pick an icon</p>
+        {activeIconLabel && (
+          <span className="text-xs font-medium text-purple-600 dark:text-purple-400">
+            {activeIconLabel}
+          </span>
+        )}
+      </div>
       <div className="flex flex-wrap gap-2 mb-5">
-        {ICONS.map((ic) => (
+        {ICONS.map(({ emoji, label }) => (
           <button
             type="button"
-            key={ic}
-            onClick={() => set("icon", ic)}
-            aria-label={`Icon ${ic}`}
-            aria-pressed={form.icon === ic}
-            className={`w-11 h-11 text-xl rounded-xl border transition-all cursor-pointer ${
-              form.icon === ic
+            key={emoji}
+            onClick={() => set("icon", emoji)}
+            onMouseEnter={() => setHoveredLabel(label)}
+            onMouseLeave={() => setHoveredLabel("")}
+            onFocus={() => setHoveredLabel(label)}
+            onBlur={() => setHoveredLabel("")}
+            title={label}
+            aria-label={label}
+            aria-pressed={form.icon === emoji}
+            className={`group relative w-11 h-11 text-xl rounded-xl border transition-all cursor-pointer ${
+              form.icon === emoji
                 ? "border-purple-500 bg-purple-50 dark:bg-purple-900/30 scale-110 shadow-md"
                 : "border-gray-200 dark:border-gray-600 hover:border-purple-300"
             }`}
           >
-            {ic}
+            <EmojiIcon emoji={emoji} className="mx-auto" />
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-2 z-30 whitespace-nowrap rounded-lg bg-gray-900 dark:bg-gray-950 text-white text-[11px] font-medium px-2.5 py-1 shadow-lg border border-white/10 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0 transition-all duration-150"
+            >
+              {label}
+            </span>
           </button>
         ))}
       </div>

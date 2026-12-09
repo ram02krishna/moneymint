@@ -128,8 +128,8 @@ const FinanceOverview = ({ initialYear }) => {
   }, [months]);
 
   const chartOptions = useMemo(() => {
-    const tickColor = isDark ? "#94a3b8" : "#64748b";
-    const gridColor = isDark ? "rgba(148,163,184,0.12)" : "rgba(226,232,240,0.6)";
+    const tickColor = isDark ? "#8d95b0" : "#64748b";
+    const gridColor = isDark ? "rgba(255,255,255,0.06)" : "rgba(226,232,240,0.6)";
 
     return {
       responsive: true,
@@ -141,7 +141,7 @@ const FinanceOverview = ({ initialYear }) => {
           position: "top",
           align: "end",
           labels: {
-            color: isDark ? "#e2e8f0" : "#334155",
+            color: isDark ? "#e6e8f2" : "#334155",
             usePointStyle: true,
             boxWidth: 8,
             boxHeight: 8,
@@ -151,11 +151,11 @@ const FinanceOverview = ({ initialYear }) => {
         },
         tooltip: {
           backgroundColor: isDark
-            ? "rgba(15,23,42,0.96)"
+            ? "rgba(11,13,20,0.96)"
             : "rgba(255,255,255,0.98)",
-          titleColor: isDark ? "#f1f5f9" : "#0f172a",
-          bodyColor: isDark ? "#cbd5e1" : "#334155",
-          borderColor: isDark ? "#334155" : "#e2e8f0",
+          titleColor: isDark ? "#f3f4f9" : "#0f172a",
+          bodyColor: isDark ? "#bcc3d8" : "#334155",
+          borderColor: isDark ? "#2c3146" : "#e2e8f0",
           borderWidth: 1,
           padding: 12,
           boxPadding: 6,

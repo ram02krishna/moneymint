@@ -2,6 +2,14 @@ import { useState } from "react";
 import { LuRepeat } from "react-icons/lu";
 import { toInputDate } from "../../utils/helper";
 import ModernDatePicker from "../Inputs/ModernDatePicker";
+import ModernSelect from "../Inputs/ModernSelect";
+
+const RECURRENCE_OPTIONS = [
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+  { value: "annually", label: "Annually" },
+];
 
 const DEFAULT_CATEGORIES = [
   "Food",
@@ -99,20 +107,15 @@ const BudgetForm = ({ onSave, onCancel, editingData = null, categories = [] }) =
       <label className="field-label" htmlFor="b-category">
         Category
       </label>
-      <input
+      <ModernSelect
         id="b-category"
-        list="budget-categories"
-        className="input-box"
-        placeholder="e.g. Food"
+        allowCustom
         value={form.category}
-        onChange={(e) => set("category", e.target.value)}
+        onChange={(val) => set("category", val)}
+        options={suggestions}
+        placeholder="e.g. Food"
+        error={errors.category}
       />
-      <datalist id="budget-categories">
-        {suggestions.map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
-      {errors.category && <p className="field-error">{errors.category}</p>}
 
       <label className="field-label" htmlFor="b-amount">
         Budget amount (₹)
@@ -164,17 +167,14 @@ const BudgetForm = ({ onSave, onCancel, editingData = null, categories = [] }) =
           <LuRepeat className="text-purple-500" /> Recurring budget
         </label>
         {form.isRecurring && (
-          <select
-            className="text-sm rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 px-3 py-2 outline-none focus:border-purple-500"
+          <ModernSelect
+            ariaLabel="Recurrence"
             value={form.recurrenceType}
-            onChange={(e) => set("recurrenceType", e.target.value)}
-            aria-label="Recurrence"
-          >
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-            <option value="annually">Annually</option>
-          </select>
+            onChange={(val) => set("recurrenceType", val)}
+            options={RECURRENCE_OPTIONS}
+            className="w-36"
+            triggerClassName="!my-0 !py-2"
+          />
         )}
       </div>
 

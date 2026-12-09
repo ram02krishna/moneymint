@@ -5,6 +5,7 @@ import ProgressBar from "../ui/ProgressBar";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPath";
 import { addThousandsSeparator } from "../../utils/helper";
+import { EmojiIcon } from "../ui/AppIcon";
 
 // Compact view of in-progress savings goals for the dashboard
 const GoalsSnapshot = () => {
@@ -71,7 +72,7 @@ const GoalsSnapshot = () => {
               <div key={g._id} className="cursor-pointer group" onClick={() => navigate("/goals")}>
                 <div className="flex items-center justify-between mb-1.5 text-sm">
                   <span className="font-semibold text-gray-800 dark:text-gray-100 truncate pr-3 flex items-center gap-2">
-                    <span className="text-base">{g.icon || "🎯"}</span>
+                    <span className="text-base"><EmojiIcon emoji={g.icon || "🎯"} /></span>
                     <span className="truncate group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">{g.title}</span>
                   </span>
                   <span className="text-xs font-bold text-purple-600 dark:text-purple-400 shrink-0">

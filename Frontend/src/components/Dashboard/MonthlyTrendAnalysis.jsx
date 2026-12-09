@@ -34,7 +34,6 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const [trendData, setTrendData] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [comparisonMetrics, setComparisonMetrics] = useState({
     avgIncome: 0,
     avgExpense: 0,
@@ -49,51 +48,55 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
     return `${year}-${month}`;
   };
 
-  const fetchTrendData = async () => {
-    setLoading(true);
-    try {
-      const formattedMonth = getFormattedMonth(selectedMonth);
-      const res = await axiosInstance.get(
-        `${API_PATHS.DASHBOARD.GET_TREND_SUMMARY}?month=${formattedMonth}`,
-      );
-      const monthData = res.data.data;
-      setTrendData(monthData);
-
-      // Calculate comparison metrics
-      if (monthData.length > 0) {
-        const avgIncome =
-          monthData.reduce((sum, m) => sum + m.income, 0) / monthData.length;
-        const avgExpense =
-          monthData.reduce((sum, m) => sum + m.expense, 0) / monthData.length;
-        const avgSavings =
-          monthData.reduce((sum, m) => sum + m.savings, 0) / monthData.length;
-
-        const highestSpendMonth = monthData.reduce((prev, current) =>
-          prev.expense > current.expense ? prev : current,
-        );
-        const highestIncomeMonth = monthData.reduce((prev, current) =>
-          prev.income > current.income ? prev : current,
-        );
-
-        setComparisonMetrics({
-          avgIncome,
-          avgExpense,
-          avgSavings,
-          highestSpendMonth: highestSpendMonth.monthDisplay,
-          highestIncomeMonth: highestIncomeMonth.monthDisplay,
-        });
-      }
-    } catch (error) {
-      console.error("Error fetching trend data:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const formattedMonth = getFormattedMonth(selectedMonth);
+  const [loadedMonth, setLoadedMonth] = useState(null);
+  const loading = loadedMonth !== formattedMonth;
 
   useEffect(() => {
-    fetchTrendData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch only when the month changes
-  }, [selectedMonth]);
+    let active = true;
+    (async () => {
+      try {
+        const res = await axiosInstance.get(
+          `${API_PATHS.DASHBOARD.GET_TREND_SUMMARY}?month=${formattedMonth}`,
+        );
+        if (!active) return;
+        const monthData = res.data.data || [];
+        setTrendData(monthData);
+
+        if (monthData.length > 0) {
+          const avgIncome =
+            monthData.reduce((sum, m) => sum + m.income, 0) / monthData.length;
+          const avgExpense =
+            monthData.reduce((sum, m) => sum + m.expense, 0) / monthData.length;
+          const avgSavings =
+            monthData.reduce((sum, m) => sum + m.savings, 0) / monthData.length;
+
+          const highestSpendMonth = monthData.reduce((prev, current) =>
+            prev.expense > current.expense ? prev : current,
+          );
+          const highestIncomeMonth = monthData.reduce((prev, current) =>
+            prev.income > current.income ? prev : current,
+          );
+
+          setComparisonMetrics({
+            avgIncome,
+            avgExpense,
+            avgSavings,
+            highestSpendMonth: highestSpendMonth.monthDisplay,
+            highestIncomeMonth: highestIncomeMonth.monthDisplay,
+          });
+        }
+      } catch (error) {
+        console.error("Error fetching trend data:", error);
+      } finally {
+        if (active) setLoadedMonth(formattedMonth);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [formattedMonth]);
 
   const currentMonthData = trendData[trendData.length - 1];
   const previousMonthData = trendData[trendData.length - 2];
@@ -130,8 +133,8 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
   }
 
   // Common chart styling tokens
-  const tickColor = isDark ? "#94a3b8" : "#6b7280";
-  const gridColor = isDark ? "rgba(148,163,184,0.12)" : "#f3f4f6";
+  const tickColor = isDark ? "#8d95b0" : "#6b7280";
+  const gridColor = isDark ? "rgba(255,255,255,0.06)" : "#f3f4f6";
 
   // 1. Line Chart Data & Options (Income vs Expense)
   const lineChartData = {
@@ -151,7 +154,7 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
         },
         tension: 0.4,
         fill: true,
-        pointBackgroundColor: isDark ? "#1e293b" : "#fff",
+        pointBackgroundColor: isDark ? "#131622" : "#fff",
         pointBorderColor: "#10b981",
         pointBorderWidth: 2,
         pointRadius: 4,
@@ -171,7 +174,7 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
         },
         tension: 0.4,
         fill: true,
-        pointBackgroundColor: isDark ? "#1e293b" : "#fff",
+        pointBackgroundColor: isDark ? "#131622" : "#fff",
         pointBorderColor: "#ef4444",
         pointBorderWidth: 2,
         pointRadius: 4,
@@ -190,7 +193,7 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
         position: "top",
         align: "end",
         labels: {
-          color: isDark ? "#e2e8f0" : "#4b5563",
+          color: isDark ? "#e6e8f2" : "#4b5563",
           usePointStyle: true,
           boxWidth: 8,
           font: { size: 11 },
@@ -198,11 +201,11 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
       },
       tooltip: {
         backgroundColor: isDark
-          ? "rgba(15,23,42,0.95)"
+          ? "rgba(11,13,20,0.96)"
           : "rgba(255,255,255,0.97)",
-        titleColor: isDark ? "#f1f5f9" : "#1f2937",
-        bodyColor: isDark ? "#cbd5e1" : "#374151",
-        borderColor: isDark ? "#334155" : "#e5e7eb",
+        titleColor: isDark ? "#f3f4f9" : "#1f2937",
+        bodyColor: isDark ? "#bcc3d8" : "#374151",
+        borderColor: isDark ? "#2c3146" : "#e5e7eb",
         borderWidth: 1,
         padding: 10,
         displayColors: true,
@@ -227,7 +230,7 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
         grid: { display: false, drawBorder: false },
         ticks: {
           color: tickColor,
-          font: { family: "'Plus Jakarta Sans', sans-serif", size: 11 },
+          font: { family: "'Inter Variable', sans-serif", size: 11 },
         },
         border: { display: false },
       },
@@ -235,7 +238,7 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
         grid: { color: gridColor, borderDash: [5, 5] },
         ticks: {
           color: tickColor,
-          font: { family: "'Plus Jakarta Sans', sans-serif", size: 11 },
+          font: { family: "'Inter Variable', sans-serif", size: 11 },
           callback: (value) => "₹" + addThousandsSeparator(value),
         },
         border: { display: false },
@@ -268,11 +271,11 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
       legend: { display: false },
       tooltip: {
         backgroundColor: isDark
-          ? "rgba(15,23,42,0.95)"
+          ? "rgba(11,13,20,0.96)"
           : "rgba(255,255,255,0.97)",
-        titleColor: isDark ? "#f1f5f9" : "#1f2937",
-        bodyColor: isDark ? "#cbd5e1" : "#374151",
-        borderColor: isDark ? "#334155" : "#e5e7eb",
+        titleColor: isDark ? "#f3f4f9" : "#1f2937",
+        bodyColor: isDark ? "#bcc3d8" : "#374151",
+        borderColor: isDark ? "#2c3146" : "#e5e7eb",
         borderWidth: 1,
         padding: 10,
         callbacks: {
@@ -296,7 +299,7 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
         grid: { display: false, drawBorder: false },
         ticks: {
           color: tickColor,
-          font: { family: "'Plus Jakarta Sans', sans-serif", size: 11 },
+          font: { family: "'Inter Variable', sans-serif", size: 11 },
         },
         border: { display: false },
       },
@@ -304,7 +307,7 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
         grid: { color: gridColor, borderDash: [5, 5] },
         ticks: {
           color: tickColor,
-          font: { family: "'Plus Jakarta Sans', sans-serif", size: 11 },
+          font: { family: "'Inter Variable', sans-serif", size: 11 },
           callback: (value) => "₹" + addThousandsSeparator(value),
         },
         border: { display: false },
@@ -336,11 +339,11 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
       legend: { display: false },
       tooltip: {
         backgroundColor: isDark
-          ? "rgba(15,23,42,0.95)"
+          ? "rgba(11,13,20,0.96)"
           : "rgba(255,255,255,0.97)",
-        titleColor: isDark ? "#f1f5f9" : "#1f2937",
-        bodyColor: isDark ? "#cbd5e1" : "#374151",
-        borderColor: isDark ? "#334155" : "#e5e7eb",
+        titleColor: isDark ? "#f3f4f9" : "#1f2937",
+        bodyColor: isDark ? "#bcc3d8" : "#374151",
+        borderColor: isDark ? "#2c3146" : "#e5e7eb",
         borderWidth: 1,
         padding: 10,
         callbacks: {
@@ -355,7 +358,7 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
         grid: { display: false, drawBorder: false },
         ticks: {
           color: tickColor,
-          font: { family: "'Plus Jakarta Sans', sans-serif", size: 11 },
+          font: { family: "'Inter Variable', sans-serif", size: 11 },
         },
         border: { display: false },
       },
@@ -363,7 +366,7 @@ const MonthlyTrendAnalysis = ({ selectedMonth }) => {
         grid: { color: gridColor, borderDash: [5, 5] },
         ticks: {
           color: tickColor,
-          font: { family: "'Plus Jakarta Sans', sans-serif", size: 11 },
+          font: { family: "'Inter Variable', sans-serif", size: 11 },
           stepSize: 1,
         },
         border: { display: false },

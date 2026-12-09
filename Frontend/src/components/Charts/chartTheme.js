@@ -1,20 +1,20 @@
 import { addThousandsSeparator } from "../../utils/helper";
 
 // Shared look for every Chart.js chart, so light/dark colours and fonts only live here.
-const CHART_FONT = "'Plus Jakarta Sans', sans-serif";
+const CHART_FONT = "'Inter Variable', sans-serif";
 
 export const getChartTheme = (isDark) => ({
-  tick: isDark ? "#94a3b8" : "#6b7280",
-  grid: isDark ? "rgba(148,163,184,0.12)" : "rgba(226,232,240,0.6)",
-  legend: isDark ? "#e2e8f0" : "#4b5563",
-  surface: isDark ? "#1f2937" : "#ffffff",
+  tick: isDark ? "#8d95b0" : "#6b7280",
+  grid: isDark ? "rgba(255,255,255,0.06)" : "rgba(226,232,240,0.6)",
+  legend: isDark ? "#e6e8f2" : "#4b5563",
+  surface: isDark ? "#131622" : "#ffffff",
 });
 
 export const getTooltipStyle = (isDark) => ({
-  backgroundColor: isDark ? "rgba(15,23,42,0.96)" : "rgba(255,255,255,0.98)",
-  titleColor: isDark ? "#f1f5f9" : "#1f2937",
-  bodyColor: isDark ? "#cbd5e1" : "#374151",
-  borderColor: isDark ? "#334155" : "#e5e7eb",
+  backgroundColor: isDark ? "rgba(11,13,20,0.96)" : "rgba(255,255,255,0.98)",
+  titleColor: isDark ? "#f3f4f9" : "#1f2937",
+  bodyColor: isDark ? "#bcc3d8" : "#374151",
+  borderColor: isDark ? "#2c3146" : "#e5e7eb",
   borderWidth: 1,
   padding: 10,
   usePointStyle: true,

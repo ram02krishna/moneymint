@@ -1,24 +1,29 @@
 import React, { useState, useEffect } from "react";
 import { LuChevronLeft, LuChevronRight, LuCalendar, LuChevronUp, LuChevronDown } from "react-icons/lu";
+import ModernSelect from "../Inputs/ModernSelect";
 
 const MonthSelector = ({ selectedMonth, onMonthChange }) => {
-  const [displayMonth, setDisplayMonth] = useState(new Date());
+  const [fallbackDate] = useState(() => new Date());
+  const displayMonth = new Date(selectedMonth || fallbackDate);
+  const monthTimestamp = displayMonth.getTime();
+  const [prevMonthTimestamp, setPrevMonthTimestamp] = useState(monthTimestamp);
   const [isOpen, setIsOpen] = useState(false);
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [selectedYear, setSelectedYear] = useState(() => displayMonth.getFullYear());
   const startYear = 2015;
   const endYear = 2035;
 
-  const dropdownRef = React.useRef(null);
+  if (monthTimestamp !== prevMonthTimestamp) {
+    setPrevMonthTimestamp(monthTimestamp);
+    setSelectedYear(displayMonth.getFullYear());
+  }
 
-  useEffect(() => {
-    setDisplayMonth(new Date(selectedMonth));
-    setSelectedYear(new Date(selectedMonth).getFullYear());
-  }, [selectedMonth]);
+  const dropdownRef = React.useRef(null);
 
   useEffect(() => {
     if (!isOpen) return;
 
     const handleOutsideClick = (e) => {
+      if (e.target.closest?.("[data-modern-select-popup]")) return;
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setIsOpen(false);
       }
@@ -151,17 +156,17 @@ const MonthSelector = ({ selectedMonth, onMonthChange }) => {
                   >
                     <LuChevronUp size={16} />
                   </button>
-                  <select
-                    value={selectedYear}
-                    onChange={(e) => handleYearChange(parseInt(e.target.value))}
-                    className="flex-1 px-2 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white font-medium text-center text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                  >
-                    {generateYearList().map((year) => (
-                      <option key={year} value={year}>
-                        {year}
-                      </option>
-                    ))}
-                  </select>
+                  <ModernSelect
+                    ariaLabel="Select Year"
+                    value={String(selectedYear)}
+                    onChange={(val) => handleYearChange(parseInt(val, 10))}
+                    options={generateYearList().map((year) => ({
+                      value: String(year),
+                      label: String(year),
+                    }))}
+                    className="flex-1"
+                    triggerClassName="!my-0 !py-1.5 !px-3 font-medium"
+                  />
                   <button
                     onClick={handleNextYear}
                     disabled={selectedYear >= endYear}
