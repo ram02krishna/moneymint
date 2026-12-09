@@ -9,8 +9,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "lint": "eslint .",
-    "test": "node --test \"test/*.test.js\""
+    "lint": "eslint ."
   },
   "keywords": [],
   "dependencies": {

@@ -19,45 +19,7 @@ let validateEmail = (email) => {
   return email.trim().toLowerCase();
 };
 
-// clean up string inputs
-let sanitizeString = (input, fieldName = "input", maxLength = 500) => {
-  if (typeof input !== "string") {
-    throw new AppError(`${fieldName} must be a string`, 400);
-  }
-
-  let trimmed = input.trim();
-  if (trimmed.length === 0) {
-    throw new AppError(`${fieldName} cannot be empty`, 400);
-  }
-
-  if (trimmed.length > maxLength) {
-    throw new AppError(`${fieldName} is too long, max is ${maxLength}`, 400);
-  }
-
-  return trimmed;
-};
-
-// clean up numbers
-let sanitizeNumber = (input, fieldName = "number") => {
-  let num = Number(input);
-  if (isNaN(num) || num < 0) {
-    throw new AppError(`${fieldName} must be a positive number`, 400);
-  }
-  return num;
-};
-
-// validate query object
-let validateQueryObject = (queryObj) => {
-  if (typeof queryObj !== "object" || queryObj === null) {
-    throw new AppError("Query object must be an object", 400);
-  }
-  return queryObj;
-};
-
 module.exports = {
   validateObjectId,
   validateEmail,
-  sanitizeString,
-  sanitizeNumber,
-  validateQueryObject,
 };

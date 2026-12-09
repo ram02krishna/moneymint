@@ -35,4 +35,4 @@ const corsOptions = {
   credentials: true,
 };
 
-module.exports = { corsOptions, isAllowedOrigin };
+module.exports = { corsOptions };
