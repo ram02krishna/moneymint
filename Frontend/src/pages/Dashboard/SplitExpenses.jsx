@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useContext } from "react";
-import { LuUsers, LuPlus, LuHandCoins, LuUserPlus, LuArrowRight, LuArrowRightLeft, LuReceipt, LuChartPie, LuActivity, LuTrendingUp, LuTrendingDown, LuSearch, LuFilter, LuPencil, LuTrash2, LuClock, LuWallet } from "react-icons/lu";
+import { LuUsers, LuPlus, LuHandCoins, LuUserPlus, LuArrowRight, LuArrowRightLeft, LuReceipt, LuChartPie, LuActivity, LuTrendingUp, LuTrendingDown, LuSearch, LuFilter, LuPencil, LuTrash2, LuClock, LuWallet, LuCheck } from "react-icons/lu";
 import DashboardLayout from "../../components/layouts/DashboardLayout";
+import ModernSelect from "../../components/Inputs/ModernSelect";
 import PageHeader from "../../components/ui/PageHeader";
 import EmptyState from "../../components/ui/EmptyState";
 import LoadingSpinner from "../../components/LoadingSpinner";
@@ -19,16 +20,21 @@ import { API_PATHS } from "../../utils/apiPath";
 import { useToast } from "../../hooks/useToast";
 import { useConfirm } from "../../hooks/useConfirm";
 import { UserContext } from "../../context/UserContextDefinition";
-import { addThousandsSeparator, formatCurrency, emojiFor } from "../../utils/helper";
+import { addThousandsSeparator, formatCurrency } from "../../utils/helper";
+import { EmojiIcon, CategoryIcon } from "../../components/ui/AppIcon";
 
 const TABS = [
-  { id: "dashboard", label: "Dashboard", icon: LuArrowRightLeft },
+  { id: "dashboard", label: "Overview", icon: LuArrowRightLeft },
   { id: "groups", label: "Groups", icon: LuUsers },
   { id: "friends", label: "Friends", icon: LuUserPlus },
-  { id: "expenses", label: "All Expenses", icon: LuReceipt },
-  { id: "settlements", label: "Settlements", icon: LuHandCoins },
+  { id: "expenses", label: "History", icon: LuReceipt },
   { id: "analytics", label: "Analytics", icon: LuChartPie },
-  { id: "activity", label: "Activity", icon: LuActivity },
+];
+
+const HISTORY_VIEWS = [
+  { id: "expenses", label: "Expenses" },
+  { id: "settlements", label: "Settlements" },
+  { id: "activity", label: "Activity" },
 ];
 
 const SplitExpenses = () => {
@@ -37,7 +43,9 @@ const SplitExpenses = () => {
   const { user } = useContext(UserContext);
 
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [historyView, setHistoryView] = useState("expenses");
   const [selectedGroupId, setSelectedGroupId] = useState(null);
+  const [groupRefreshKey, setGroupRefreshKey] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [dashboardData, setDashboardData] = useState(null);
@@ -69,34 +77,57 @@ const SplitExpenses = () => {
   const [selectedFriendDetail, setSelectedFriendDetail] = useState(null);
 
   // Load dashboard and data
+  const loadSplitData = useCallback(async () => {
+    const [dashRes, grpRes, frRes, expRes, setRes, actRes] = await Promise.all([
+      axiosInstance.get(API_PATHS.SPLIT.DASHBOARD),
+      axiosInstance.get(API_PATHS.SPLIT.GROUPS.GET_ALL),
+      axiosInstance.get(API_PATHS.SPLIT.FRIENDS.GET_ALL),
+      axiosInstance.get(API_PATHS.SPLIT.EXPENSES.GET_ALL),
+      axiosInstance.get(API_PATHS.SPLIT.SETTLEMENTS.GET_ALL),
+      axiosInstance.get(API_PATHS.SPLIT.ACTIVITY),
+    ]);
+    return { dashRes, grpRes, frRes, expRes, setRes, actRes };
+  }, []);
+
   const fetchData = useCallback(async () => {
     try {
-      setLoading(true);
-      const [dashRes, grpRes, frRes, expRes, setRes, actRes] = await Promise.all([
-        axiosInstance.get(API_PATHS.SPLIT.DASHBOARD),
-        axiosInstance.get(API_PATHS.SPLIT.GROUPS.GET_ALL),
-        axiosInstance.get(API_PATHS.SPLIT.FRIENDS.GET_ALL),
-        axiosInstance.get(API_PATHS.SPLIT.EXPENSES.GET_ALL),
-        axiosInstance.get(API_PATHS.SPLIT.SETTLEMENTS.GET_ALL),
-        axiosInstance.get(API_PATHS.SPLIT.ACTIVITY),
-      ]);
-
+      const { dashRes, grpRes, frRes, expRes, setRes, actRes } = await loadSplitData();
       setDashboardData(dashRes.data?.data);
       setGroups(grpRes.data?.data?.groups || []);
       setFriends(frRes.data?.data?.friends || []);
       setExpenses(expRes.data?.data?.expenses || []);
       setSettlements(setRes.data?.data?.settlements || []);
       setActivities(actRes.data?.data?.activities || []);
+      setGroupRefreshKey((k) => k + 1);
     } catch (err) {
       toast.error(err?.response?.data?.message || "Failed to load split expenses data");
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [loadSplitData, toast]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let active = true;
+    (async () => {
+      try {
+        const { dashRes, grpRes, frRes, expRes, setRes, actRes } = await loadSplitData();
+        if (!active) return;
+        setDashboardData(dashRes.data?.data);
+        setGroups(grpRes.data?.data?.groups || []);
+        setFriends(frRes.data?.data?.friends || []);
+        setExpenses(expRes.data?.data?.expenses || []);
+        setSettlements(setRes.data?.data?.settlements || []);
+        setActivities(actRes.data?.data?.activities || []);
+      } catch (err) {
+        if (active) toast.error(err?.response?.data?.message || "Failed to load split expenses data");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [loadSplitData, toast]);
 
   // Modal Action Handlers
   const handleCreateOrUpdateExpense = async (payload) => {
@@ -128,6 +159,16 @@ const SplitExpenses = () => {
     await axiosInstance.post(API_PATHS.SPLIT.SETTLEMENTS.CREATE, payload);
     toast.success("Payment recorded successfully");
     fetchData();
+  };
+
+  const handleDeleteSettlement = async (settlementId) => {
+    try {
+      await axiosInstance.delete(API_PATHS.SPLIT.SETTLEMENTS.DELETE(settlementId));
+      toast.success("Payment deleted");
+      fetchData();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to delete payment");
+    }
   };
 
   const handleCreateOrUpdateGroup = async (payload) => {
@@ -173,14 +214,17 @@ const SplitExpenses = () => {
   };
 
   const openSettleUpWith = (friendOrMember, balance = 0, group = null, targetPayee = null) => {
-    if (balance > 0) {
+    if (targetPayee) {
+      setSettlePayer(friendOrMember);
+      setSettlePayee(targetPayee);
+    } else if (balance > 0) {
       // User is owed money, so friendOrMember pays user
       setSettlePayer(friendOrMember);
       setSettlePayee(user);
     } else {
       // User owes money, so user pays friendOrMember
       setSettlePayer(user);
-      setSettlePayee(targetPayee || friendOrMember);
+      setSettlePayee(friendOrMember);
     }
     setSettleAmount(Math.abs(balance));
     setSettleGroup(group);
@@ -217,6 +261,7 @@ const SplitExpenses = () => {
         {selectedGroupId ? (
           <GroupDetailView
             groupId={selectedGroupId}
+            refreshKey={groupRefreshKey}
             onBack={() => {
               setSelectedGroupId(null);
               fetchData();
@@ -228,11 +273,13 @@ const SplitExpenses = () => {
             onSettleUp={(payer, amt, grp, payee) =>
               openSettleUpWith(payer, amt, grp, payee)
             }
+            onViewExpense={(exp) => setExpenseDetailTarget(exp)}
             onEditExpense={(exp) => {
               setEditingExpense(exp);
               setIsAddExpenseOpen(true);
             }}
             onDeleteExpense={handleDeleteExpense}
+            onDeleteSettlement={handleDeleteSettlement}
             onEditGroup={(grp) => {
               setEditingGroup(grp);
               setIsCreateGroupOpen(true);
@@ -259,7 +306,7 @@ const SplitExpenses = () => {
               <button
                 type="button"
                 onClick={() => openSettleUpWith(null, 0)}
-                className="add-btn add-btn-fill"
+                className="card-btn"
               >
                 <LuHandCoins className="text-base" /> Settle Up
               </button>
@@ -269,14 +316,14 @@ const SplitExpenses = () => {
                   setEditingGroup(null);
                   setIsCreateGroupOpen(true);
                 }}
-                className="add-btn add-btn-fill"
+                className="card-btn"
               >
                 <LuUsers className="text-base" /> New Group
               </button>
               <button
                 type="button"
                 onClick={() => setIsAddFriendOpen(true)}
-                className="add-btn add-btn-fill"
+                className="card-btn"
               >
                 <LuUserPlus className="text-base" /> Add Friend
               </button>
@@ -418,30 +465,20 @@ const SplitExpenses = () => {
                       {groups.length === 0 ? (
                         <div className="card p-6 text-center">
                           <p className="text-sm text-gray-500 dark:text-gray-400">
-                            You are not in any groups yet. Create one for trips, flatmates, or friends!
+                            You are not in any groups yet. Use New Group above for trips, flatmates, or friends.
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingGroup(null);
-                              setIsCreateGroupOpen(true);
-                            }}
-                            className="add-btn add-btn-fill mt-3 mx-auto"
-                          >
-                            <LuPlus className="text-sm" /> Create First Group
-                          </button>
                         </div>
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                          {groups.slice(0, 3).map((grp) => (
+                          {groups.slice(0, 6).map((grp) => (
                             <div
                               key={grp._id}
                               onClick={() => setSelectedGroupId(grp._id)}
-                              className="card card-interactive p-4 flex items-center justify-between gap-3 group"
+                              className="card cursor-pointer p-4 flex items-center justify-between gap-3"
                             >
                               <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-900/40 text-2xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                                  {grp.icon || "👥"}
+                                <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-900/40 text-xl flex items-center justify-center shrink-0">
+                                  <EmojiIcon emoji={grp.icon || "👥"} />
                                 </div>
                                 <div className="min-w-0">
                                   <h4 className="text-sm font-bold text-gray-900 dark:text-white truncate">
@@ -477,91 +514,6 @@ const SplitExpenses = () => {
                       )}
                     </div>
 
-                    {/* Friends Quick Row */}
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                          <LuUserPlus className="text-purple-600" />
-                          Friends Balances ({friends.length})
-                        </h3>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("friends")}
-                          className="card-btn"
-                        >
-                          View all <LuArrowRight aria-hidden="true" />
-                        </button>
-                      </div>
-
-                      {friends.length === 0 ? (
-                        <div className="card p-6 text-center">
-                          <p className="text-sm text-gray-500 dark:text-gray-400">
-                            Add friends to track individual debts, share dinners, and settle directly!
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => setIsAddFriendOpen(true)}
-                            className="add-btn add-btn-fill mt-3 mx-auto"
-                          >
-                            <LuPlus className="text-sm" /> Add First Friend
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                          {friends.slice(0, 4).map((fr) => {
-                            const bal = fr.balance || 0;
-                            return (
-                              <div
-                                key={fr._id}
-                                onClick={() => setSelectedFriendDetail(fr)}
-                                className="card card-interactive p-3.5 flex items-center justify-between gap-2.5"
-                              >
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <CharAvatar
-                                    fullName={fr.name}
-                                    width="w-9"
-                                    height="h-9"
-                                    style="text-xs font-bold"
-                                  />
-                                  <div className="min-w-0">
-                                    <h4 className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                                      {fr.name}
-                                    </h4>
-                                    <p className="text-[11px] text-gray-400 truncate">
-                                      {bal > 0 ? (
-                                        <span className="text-emerald-500 font-semibold">
-                                          Owes you {formatCurrency(bal)}
-                                        </span>
-                                      ) : bal < 0 ? (
-                                        <span className="text-rose-500 font-semibold">
-                                          You owe {formatCurrency(Math.abs(bal))}
-                                        </span>
-                                      ) : (
-                                        "Settled up"
-                                      )}
-                                    </p>
-                                  </div>
-                                </div>
-
-                                {bal !== 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openSettleUpWith(fr, bal);
-                                    }}
-                                    className="add-btn shrink-0"
-                                  >
-                                    Settle
-                                  </button>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-
                     {/* Recent Shared Expenses */}
                     <div>
                       <div className="flex items-center justify-between mb-3">
@@ -571,7 +523,10 @@ const SplitExpenses = () => {
                         </h3>
                         <button
                           type="button"
-                          onClick={() => setActiveTab("expenses")}
+                          onClick={() => {
+                            setHistoryView("expenses");
+                            setActiveTab("expenses");
+                          }}
                           className="card-btn"
                         >
                           View all ({expenses.length}) <LuArrowRight aria-hidden="true" />
@@ -582,19 +537,7 @@ const SplitExpenses = () => {
                         <EmptyState
                           icon={<LuReceipt />}
                           title="No Expenses Logged"
-                          message="Start adding shared expenses with friends or groups."
-                          action={
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingExpense(null);
-                                setIsAddExpenseOpen(true);
-                              }}
-                              className="add-btn add-btn-fill"
-                            >
-                              <LuPlus className="text-sm" /> Add Expense
-                            </button>
-                          }
+                          message="Use Add Expense above to start logging shared expenses for your groups."
                         />
                       ) : (
                         <div className="space-y-2">
@@ -602,11 +545,11 @@ const SplitExpenses = () => {
                             <div
                               key={exp._id}
                               onClick={() => setExpenseDetailTarget(exp)}
-                              className="card card-interactive p-4 flex items-center justify-between gap-4"
+                              className="card cursor-pointer p-4 flex items-center justify-between gap-4"
                             >
                               <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-11 h-11 rounded-2xl bg-purple-50 dark:bg-purple-900/40 text-xl flex items-center justify-center shrink-0">
-                                  {emojiFor(exp.title)}
+                                <div className="w-11 h-11 rounded-2xl bg-purple-50 dark:bg-purple-900/40 text-lg flex items-center justify-center shrink-0">
+                                  <CategoryIcon text={exp.title} />
                                 </div>
                                 <div className="min-w-0">
                                   <h4 className="text-sm font-bold text-gray-900 dark:text-white truncate">
@@ -654,39 +597,15 @@ const SplitExpenses = () => {
                 {/* 2. GROUPS TAB */}
                 {activeTab === "groups" && (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs text-gray-400">
-                        Showing {groups.length} active group{groups.length !== 1 ? "s" : ""}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingGroup(null);
-                          setIsCreateGroupOpen(true);
-                        }}
-                        className="add-btn add-btn-fill"
-                      >
-                        <LuPlus className="text-sm" /> Create Group
-                      </button>
-                    </div>
+                    <p className="text-xs text-gray-400">
+                      Showing {groups.length} active group{groups.length !== 1 ? "s" : ""}
+                    </p>
 
                     {groups.length === 0 ? (
                       <EmptyState
                         icon={<LuUsers />}
                         title="No Groups Yet"
-                        message="Groups are great for organizing expenses during vacations, flat sharing, or events."
-                        action={
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingGroup(null);
-                              setIsCreateGroupOpen(true);
-                            }}
-                            className="add-btn add-btn-fill"
-                          >
-                            <LuPlus className="text-sm" /> Create Group
-                          </button>
-                        }
+                        message="Groups organize shared expenses for vacations, flatmates, or events. Use New Group above to create one."
                       />
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -696,12 +615,12 @@ const SplitExpenses = () => {
                             <div
                               key={grp._id}
                               onClick={() => setSelectedGroupId(grp._id)}
-                              className="card card-interactive p-5 flex flex-col justify-between group space-y-4"
+                              className="card cursor-pointer p-5 flex flex-col justify-between space-y-4"
                             >
                               <div>
                                 <div className="flex items-start justify-between gap-3">
-                                  <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-900/40 text-2xl flex items-center justify-center group-hover:scale-105 transition-transform">
-                                    {grp.icon || "👥"}
+                                  <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-900/40 text-xl flex items-center justify-center">
+                                    <EmojiIcon emoji={grp.icon || "👥"} />
                                   </div>
                                   <span className="badge badge-purple text-xs">
                                     {grp.category || "General"}
@@ -754,33 +673,15 @@ const SplitExpenses = () => {
                 {/* 3. FRIENDS TAB */}
                 {activeTab === "friends" && (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs text-gray-400">
-                        Showing {friends.length} friend{friends.length !== 1 ? "s" : ""}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setIsAddFriendOpen(true)}
-                        className="add-btn add-btn-fill"
-                      >
-                        <LuUserPlus className="text-sm" /> Add Friend
-                      </button>
-                    </div>
+                    <p className="text-xs text-gray-400">
+                      Showing {friends.length} friend{friends.length !== 1 ? "s" : ""}
+                    </p>
 
                     {friends.length === 0 ? (
                       <EmptyState
                         icon={<LuUserPlus />}
                         title="No Friends Added"
-                        message="Add friends to track shared expenses and settle balances anytime."
-                        action={
-                          <button
-                            type="button"
-                            onClick={() => setIsAddFriendOpen(true)}
-                            className="add-btn add-btn-fill"
-                          >
-                            <LuUserPlus className="text-sm" /> Add Friend
-                          </button>
-                        }
+                        message="Use Add Friend above to save contacts for groups and shared expenses."
                       />
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -790,7 +691,7 @@ const SplitExpenses = () => {
                             <div
                               key={fr._id}
                               onClick={() => setSelectedFriendDetail(fr)}
-                              className="card card-interactive p-4 flex items-center justify-between gap-3 group"
+                              className="card cursor-pointer p-4 flex items-center justify-between gap-3"
                             >
                               <div className="flex items-center gap-3 min-w-0">
                                 {fr.friendUser?.profileImageUrl ? (
@@ -853,282 +754,304 @@ const SplitExpenses = () => {
                   </div>
                 )}
 
-                {/* 4. ALL EXPENSES TAB */}
+                {/* 4. HISTORY TAB (Expenses, Settlements & Activity) */}
                 {activeTab === "expenses" && (
                   <div className="space-y-4">
-                    {/* Search & Category Filter */}
-                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-                      <div className="relative w-full sm:w-72">
-                        <LuSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input
-                          type="text"
-                          placeholder="Search expenses..."
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          className="input-box pl-9 my-0 text-xs py-2 w-full"
-                        />
-                      </div>
-
-                      <div className="flex items-center gap-2 w-full sm:w-auto">
-                        <LuFilter className="text-gray-400 text-sm" />
-                        <select
-                          value={selectedCategoryFilter}
-                          onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-                          className="input-box my-0 text-xs py-2 cursor-pointer w-full sm:w-44"
-                        >
-                          <option value="All">All Categories</option>
-                          <option value="Food & Dining">Food & Dining</option>
-                          <option value="Transportation">Transportation</option>
-                          <option value="Accommodation">Accommodation</option>
-                          <option value="Entertainment">Entertainment</option>
-                          <option value="Groceries">Groceries</option>
-                          <option value="Utilities">Utilities</option>
-                          <option value="Shopping">Shopping</option>
-                          <option value="Travel">Travel</option>
-                          <option value="General">General</option>
-                          <option value="Other">Other</option>
-                        </select>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="inline-flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl">
+                        {HISTORY_VIEWS.map((hv) => (
+                          <button
+                            key={hv.id}
+                            type="button"
+                            onClick={() => setHistoryView(hv.id)}
+                            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                              historyView === hv.id
+                                ? "bg-white dark:bg-gray-700 text-purple-600 dark:text-purple-300 shadow-sm"
+                                : "text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"
+                            }`}
+                          >
+                            {hv.label}
+                            {hv.id === "expenses" && ` (${expenses.length})`}
+                            {hv.id === "settlements" && ` (${settlements.length})`}
+                          </button>
+                        ))}
                       </div>
                     </div>
 
-                    {filteredExpenses.length === 0 ? (
-                      <EmptyState
-                        icon={<LuReceipt />}
-                        title="No Expenses Found"
-                        message="No shared expenses match your search or filter."
-                        action={
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingExpense(null);
-                              setIsAddExpenseOpen(true);
-                            }}
-                            className="add-btn add-btn-fill"
-                          >
-                            <LuPlus className="text-sm" /> Add New Expense
-                          </button>
-                        }
-                      />
-                    ) : (
-                      <div className="space-y-2">
-                        {filteredExpenses.map((exp) => (
-                          <div
-                            key={exp._id}
-                            onClick={() => setExpenseDetailTarget(exp)}
-                            className="card card-interactive p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                          >
-                            <div className="flex items-center gap-3.5">
-                              <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-900/40 text-2xl flex items-center justify-center shrink-0">
-                                {emojiFor(exp.title)}
-                              </div>
-                              <div>
-                                <h4 className="text-base font-bold text-gray-900 dark:text-white">
-                                  {exp.title}
-                                </h4>
-                                <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                                  <span>
-                                    {new Date(exp.date).toLocaleDateString("en-IN", {
-                                      day: "numeric",
-                                      month: "short",
-                                    })}
-                                  </span>
-                                  <span>•</span>
-                                  <span className="badge badge-purple text-[10px]">
-                                    {exp.category || "General"}
-                                  </span>
-                                  {exp.group && (
-                                    <>
-                                      <span>•</span>
-                                      <span className="text-gray-700 dark:text-gray-300 font-semibold">
-                                        {exp.group.name}
+                    {historyView === "expenses" && (
+                      <div className="space-y-4">
+                        {/* Search & Category Filter */}
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                          <div className="relative w-full sm:w-72">
+                            <LuSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <input
+                              type="text"
+                              placeholder="Search expenses..."
+                              value={searchQuery}
+                              onChange={(e) => setSearchQuery(e.target.value)}
+                              className="input-box pl-9 my-0 text-xs py-2 w-full"
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-2 w-full sm:w-auto">
+                            <LuFilter className="text-gray-400 text-sm shrink-0" />
+                            <ModernSelect
+                              ariaLabel="Filter by category"
+                              value={selectedCategoryFilter}
+                              onChange={(val) => setSelectedCategoryFilter(val)}
+                              options={[
+                                { value: "All", label: "All Categories" },
+                                "Food & Dining",
+                                "Transportation",
+                                "Accommodation",
+                                "Entertainment",
+                                "Groceries",
+                                "Utilities",
+                                "Shopping",
+                                "Travel",
+                                "General",
+                                "Other",
+                              ]}
+                              className="w-full sm:w-44"
+                              triggerClassName="!my-0 text-xs !py-2"
+                            />
+                          </div>
+                        </div>
+
+                        {filteredExpenses.length === 0 ? (
+                          <EmptyState
+                            icon={<LuReceipt />}
+                            title="No Expenses Found"
+                            message={
+                              searchQuery || selectedCategoryFilter !== "All"
+                                ? "No shared expenses match your search or category filter."
+                                : "Use Add Expense above to record your first group expense."
+                            }
+                            action={
+                              (searchQuery || selectedCategoryFilter !== "All") && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSearchQuery("");
+                                    setSelectedCategoryFilter("All");
+                                  }}
+                                  className="btn-secondary"
+                                >
+                                  Clear filters
+                                </button>
+                              )
+                            }
+                          />
+                        ) : (
+                          <div className="space-y-2">
+                            {filteredExpenses.map((exp) => (
+                              <div
+                                key={exp._id}
+                                onClick={() => setExpenseDetailTarget(exp)}
+                                className="card cursor-pointer p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                              >
+                                <div className="flex items-center gap-3.5">
+                                  <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-900/40 text-xl flex items-center justify-center shrink-0">
+                                    <CategoryIcon text={exp.title} />
+                                  </div>
+                                  <div>
+                                    <h4 className="text-base font-bold text-gray-900 dark:text-white">
+                                      {exp.title}
+                                    </h4>
+                                    <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                                      <span>
+                                        {new Date(exp.date).toLocaleDateString("en-IN", {
+                                          day: "numeric",
+                                          month: "short",
+                                        })}
                                       </span>
-                                    </>
-                                  )}
-                                  <span>•</span>
-                                  <span>
-                                    Paid by{" "}
-                                    <strong>
-                                      {exp.paidBy?.map((p) => p.name).join(", ")}
-                                    </strong>
-                                  </span>
+                                      <span>•</span>
+                                      <span className="badge badge-purple text-[10px]">
+                                        {exp.category || "General"}
+                                      </span>
+                                      {exp.group && (
+                                        <>
+                                          <span>•</span>
+                                          <span className="text-gray-700 dark:text-gray-300 font-semibold">
+                                            {exp.group.name}
+                                          </span>
+                                        </>
+                                      )}
+                                      <span>•</span>
+                                      <span>
+                                        Paid by{" "}
+                                        <strong>
+                                          {exp.paidBy?.map((p) => p.name).join(", ")}
+                                        </strong>
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-between sm:justify-end gap-4">
+                                  <div className="text-left sm:text-right">
+                                    <span className="text-xs text-gray-400 block font-medium">
+                                      Total Amount
+                                    </span>
+                                    <span className="text-lg font-black text-gray-900 dark:text-white">
+                                      {formatCurrency(exp.amount)}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setEditingExpense(exp);
+                                        setIsAddExpenseOpen(true);
+                                      }}
+                                      className="icon-btn"
+                                      title="Edit"
+                                    >
+                                      <LuPencil className="text-sm" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={async (e) => {
+                                        e.stopPropagation();
+                                        if (
+                                          await confirm({
+                                            title: "Delete expense?",
+                                            message: `"${exp.title}" will be removed for everyone in it.`,
+                                            confirmLabel: "Delete",
+                                          })
+                                        ) {
+                                          handleDeleteExpense(exp._id);
+                                        }
+                                      }}
+                                      className="icon-btn icon-btn-danger"
+                                      title="Delete"
+                                    >
+                                      <LuTrash2 className="text-sm" />
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
-                            <div className="flex items-center justify-between sm:justify-end gap-4">
-                              <div className="text-left sm:text-right">
-                                <span className="text-xs text-gray-400 block font-medium">
-                                  Total Amount
-                                </span>
-                                <span className="text-lg font-black text-gray-900 dark:text-white">
-                                  {formatCurrency(exp.amount)}
-                                </span>
+                    {historyView === "settlements" && (
+                      settlements.length === 0 ? (
+                        <EmptyState
+                          icon={<LuHandCoins />}
+                          title="No Settlements Recorded"
+                          message="Use Settle Up above to record payments between group members."
+                        />
+                      ) : (
+                        <div className="space-y-2">
+                          {settlements.map((s) => (
+                            <div
+                              key={s._id}
+                              className="card p-4 flex items-center justify-between gap-3"
+                            >
+                              <div className="flex items-center gap-3">
+                                <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 text-lg flex items-center justify-center font-bold shrink-0">
+                                  <LuCheck />
+                                </div>
+                                <div>
+                                  <h4 className="text-sm font-bold text-gray-900 dark:text-white">
+                                    {s.payer?.name} paid {s.payee?.name}
+                                  </h4>
+                                  <p className="text-xs text-gray-400 mt-0.5">
+                                    {new Date(s.date).toLocaleDateString("en-IN", {
+                                      day: "numeric",
+                                      month: "short",
+                                      year: "numeric",
+                                    })}{" "}
+                                    • {s.paymentMethod}
+                                    {s.group ? ` • Group: ${s.group.name}` : ""}
+                                    {s.referenceNumber ? ` (${s.referenceNumber})` : ""}
+                                  </p>
+                                </div>
                               </div>
 
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-base font-black text-emerald-600 dark:text-emerald-400">
+                                  {formatCurrency(s.amount)}
+                                </span>
                                 <button
                                   type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setEditingExpense(exp);
-                                    setIsAddExpenseOpen(true);
-                                  }}
-                                  className="icon-btn"
-                                  title="Edit"
-                                >
-                                  <LuPencil className="text-sm" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={async (e) => {
-                                    e.stopPropagation();
+                                  onClick={async () => {
                                     if (
                                       await confirm({
-                                        title: "Delete expense?",
-                                        message: `"${exp.title}" will be removed for everyone in it.`,
+                                        title: "Delete payment?",
+                                        message: `Remove the ${formatCurrency(s.amount)} settlement from ${s.payer?.name} to ${s.payee?.name}?`,
                                         confirmLabel: "Delete",
                                       })
                                     ) {
-                                      handleDeleteExpense(exp._id);
+                                      handleDeleteSettlement(s._id);
                                     }
                                   }}
                                   className="icon-btn icon-btn-danger"
-                                  title="Delete"
+                                  title="Delete payment"
                                 >
                                   <LuTrash2 className="text-sm" />
                                 </button>
                               </div>
                             </div>
-                          </div>
-                        ))}
-                      </div>
+                          ))}
+                        </div>
+                      )
                     )}
-                  </div>
-                )}
 
-                {/* 5. SETTLEMENTS TAB */}
-                {activeTab === "settlements" && (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs text-gray-400">
-                        Showing {settlements.length} settlement payment{settlements.length !== 1 ? "s" : ""}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => openSettleUpWith(null, 0)}
-                        className="add-btn add-btn-fill"
-                      >
-                        <LuHandCoins className="text-sm" /> Record Payment
-                      </button>
-                    </div>
-
-                    {settlements.length === 0 ? (
-                      <EmptyState
-                        icon={<LuHandCoins />}
-                        title="No Settlements Recorded"
-                        message="Record payments made between friends or group members to clear debts."
-                        action={
-                          <button
-                            type="button"
-                            onClick={() => openSettleUpWith(null, 0)}
-                            className="add-btn add-btn-fill"
-                          >
-                            <LuHandCoins className="text-sm" /> Record Settlement
-                          </button>
-                        }
-                      />
-                    ) : (
-                      <div className="space-y-2">
-                        {settlements.map((s) => (
-                          <div
-                            key={s._id}
-                            className="card p-4 flex items-center justify-between gap-3"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 text-lg flex items-center justify-center font-bold shrink-0">
-                                ✓
-                              </div>
-                              <div>
-                                <h4 className="text-sm font-bold text-gray-900 dark:text-white">
-                                  {s.payer?.name} paid {s.payee?.name}
-                                </h4>
-                                <p className="text-xs text-gray-400 mt-0.5">
-                                  {new Date(s.date).toLocaleDateString("en-IN", {
-                                    day: "numeric",
-                                    month: "short",
-                                    year: "numeric",
-                                  })}{" "}
-                                  • {s.paymentMethod}
-                                  {s.group ? ` • Group: ${s.group.name}` : ""}
-                                  {s.referenceNumber ? ` (${s.referenceNumber})` : ""}
-                                </p>
-                              </div>
-                            </div>
-
-                            <span className="text-base font-black text-emerald-600 dark:text-emerald-400">
-                              {formatCurrency(s.amount)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 6. ANALYTICS TAB */}
-                {activeTab === "analytics" && <SplitAnalyticsView />}
-
-                {/* 7. ACTIVITY FEED TAB */}
-                {activeTab === "activity" && (
-                  <div className="space-y-3">
-                    <h3 className="text-base font-bold text-gray-900 dark:text-white mb-2">
-                      Recent Activity Feed
-                    </h3>
-
-                    {activities.length === 0 ? (
-                      <EmptyState
-                        icon={<LuActivity />}
-                        title="No Activity Yet"
-                        message="Expenses added, settlements recorded, and group events will appear here."
-                      />
-                    ) : (
-                      <div className="card p-4 space-y-3">
-                        {activities.map((act) => (
-                          <div
-                            key={act._id}
-                            className="p-3 bg-gray-50/50 dark:bg-gray-800/50 rounded-xl flex items-center justify-between gap-3 border border-gray-100 dark:border-gray-700/50"
-                          >
-                            <div className="flex items-center gap-3">
-                              <span className="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 flex items-center justify-center text-sm shrink-0">
-                                <LuActivity className="text-sm" />
-                              </span>
-                              <div>
-                                <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-                                  {act.description || act.title}
-                                </p>
-                                <span className="text-[11px] text-gray-400 flex items-center gap-1 mt-0.5">
-                                  <LuClock className="text-xs" />
-                                  {new Date(act.createdAt).toLocaleString("en-IN", {
-                                    day: "numeric",
-                                    month: "short",
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                  })}
+                    {historyView === "activity" && (
+                      activities.length === 0 ? (
+                        <EmptyState
+                          icon={<LuActivity />}
+                          title="No Activity Yet"
+                          message="Expenses added, settlements recorded, and group events will appear here."
+                        />
+                      ) : (
+                        <div className="card p-4 space-y-3">
+                          {activities.map((act) => (
+                            <div
+                              key={act._id}
+                              className="p-3 bg-gray-50/50 dark:bg-gray-800/50 rounded-xl flex items-center justify-between gap-3 border border-gray-100 dark:border-gray-700/50"
+                            >
+                              <div className="flex items-center gap-3">
+                                <span className="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 flex items-center justify-center text-sm shrink-0">
+                                  <LuActivity className="text-sm" />
                                 </span>
+                                <div>
+                                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
+                                    {act.description || act.title}
+                                  </p>
+                                  <span className="text-[11px] text-gray-400 flex items-center gap-1 mt-0.5">
+                                    <LuClock className="text-xs" />
+                                    {new Date(act.createdAt).toLocaleString("en-IN", {
+                                      day: "numeric",
+                                      month: "short",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    })}
+                                  </span>
+                                </div>
                               </div>
-                            </div>
 
-                            {act.amount && (
-                              <span className="text-sm font-bold text-gray-900 dark:text-white">
-                                {formatCurrency(act.amount)}
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
+                              {act.amount && (
+                                <span className="text-sm font-bold text-gray-900 dark:text-white">
+                                  {formatCurrency(act.amount)}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )
                     )}
                   </div>
                 )}
+
+                {/* 5. ANALYTICS TAB */}
+                {activeTab === "analytics" && <SplitAnalyticsView />}
               </>
             )}
           </>
@@ -1142,6 +1065,15 @@ const SplitExpenses = () => {
             setEditingExpense(null);
           }}
           onSubmit={handleCreateOrUpdateExpense}
+          onRequestAddFriend={() => {
+            setIsAddExpenseOpen(false);
+            setIsAddFriendOpen(true);
+          }}
+          onRequestCreateGroup={() => {
+            setIsAddExpenseOpen(false);
+            setEditingGroup(null);
+            setIsCreateGroupOpen(true);
+          }}
           initialData={editingExpense}
           groups={groups}
           friends={friends}

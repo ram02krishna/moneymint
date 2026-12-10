@@ -158,7 +158,7 @@ export const previewShares = ({
   if (splitMethod === "itemized") {
     const subtotalMap = {};
     participants.forEach((p) => {
-      const key = p.user || p.id || p.name;
+      const key = p.key || p.user || p.id || p.name;
       subtotalMap[key] = 0;
     });
 
@@ -190,7 +190,7 @@ export const previewShares = ({
     let maxSub = -1;
 
     const res = participants.map((p, idx) => {
-      const key = p.user || p.id || p.name;
+      const key = p.key || p.user || p.id || p.name;
       const userSub = subtotalMap[key] || 0;
       if (userSub > maxSub) {
         maxSub = userSub;

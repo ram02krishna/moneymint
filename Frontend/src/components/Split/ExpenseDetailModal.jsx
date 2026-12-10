@@ -1,7 +1,8 @@
-import { formatCurrency, emojiFor } from "../../utils/helper";
-import { LuCalendar, LuUsers, LuFileText, LuPencil, LuTrash2 } from "react-icons/lu";
+import { formatCurrency } from "../../utils/helper";
+import { LuCalendar, LuUsers, LuFileText, LuPencil, LuTrash2, LuCheck } from "react-icons/lu";
 import Modal from "../layouts/Modal";
 import { useConfirm } from "../../hooks/useConfirm";
+import { CategoryIcon } from "../ui/AppIcon";
 
 const ExpenseDetailModal = ({
   isOpen,
@@ -27,8 +28,8 @@ const ExpenseDetailModal = ({
         {/* Top Header Card */}
         <div className="p-5 rounded-2xl bg-linear-to-r from-purple-500/10 via-purple-500/5 to-transparent border border-purple-100 dark:border-purple-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center text-3xl shadow-sm">
-              {emojiFor(expense.title)}
+            <div className="w-14 h-14 rounded-2xl bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center text-2xl shadow-sm">
+              <CategoryIcon text={expense.title} />
             </div>
             <div>
               <h3 className="text-xl font-bold text-gray-900 dark:text-white">
@@ -77,7 +78,7 @@ const ExpenseDetailModal = ({
               >
                 <div className="flex items-center gap-2.5">
                   <span className="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold">
-                    ✓
+                    <LuCheck />
                   </span>
                   <div>
                     <span className="font-semibold text-gray-800 dark:text-gray-200">

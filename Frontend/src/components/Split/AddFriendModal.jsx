@@ -17,28 +17,30 @@ const AddFriendModal = ({ isOpen, onClose, onSubmit, loading = false }) => {
   const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(isOpen);
+
+  if (isOpen !== prevOpen) {
+    setPrevOpen(isOpen);
     if (!isOpen) {
       setSearchQuery("");
       setSearchResults([]);
+      setSearching(false);
       setName("");
       setEmail("");
       setPhone("");
       setError("");
     }
-  }, [isOpen]);
+  }
 
   // Live user search
   useEffect(() => {
     if (!searchQuery || searchQuery.trim().length < 2) {
-      setSearchResults([]);
-      return;
+      return undefined;
     }
 
     let active = true;
-    setSearching(true);
-
     const timer = setTimeout(async () => {
+      setSearching(true);
       try {
         const res = await axiosInstance.get(
           API_PATHS.SPLIT.FRIENDS.SEARCH_USERS(searchQuery.trim()),
@@ -136,7 +138,14 @@ const AddFriendModal = ({ isOpen, onClose, onSubmit, loading = false }) => {
                 type="text"
                 placeholder="Search by name or email (e.g. John, ram@...)"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearchQuery(val);
+                  if (!val || val.trim().length < 2) {
+                    setSearchResults([]);
+                    setSearching(false);
+                  }
+                }}
                 className="input-box pl-10 my-0"
                 autoFocus
               />

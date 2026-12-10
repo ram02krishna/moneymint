@@ -7,17 +7,21 @@ import LoadingSpinner from "../LoadingSpinner";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPath";
 import { UserContext } from "../../context/UserContextDefinition";
-import { addThousandsSeparator, formatCurrency, emojiFor, getErrorMessage } from "../../utils/helper";
+import { addThousandsSeparator, formatCurrency, getErrorMessage } from "../../utils/helper";
 import { useConfirm } from "../../hooks/useConfirm";
 import { useToast } from "../../hooks/useToast";
+import { EmojiIcon, CategoryIcon } from "../ui/AppIcon";
 
 const GroupDetailView = ({
   groupId,
+  refreshKey = 0,
   onBack,
   onAddExpense,
   onSettleUp,
+  onViewExpense,
   onEditExpense,
   onDeleteExpense,
+  onDeleteSettlement,
   onEditGroup,
   onDeleteGroup,
 }) => {
@@ -49,8 +53,22 @@ const GroupDetailView = ({
   }, [groupId]);
 
   useEffect(() => {
-    if (groupId) fetchGroupDetail();
-  }, [groupId, fetchGroupDetail]);
+    if (!groupId) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const res = await axiosInstance.get(API_PATHS.SPLIT.GROUPS.GET_ONE(groupId));
+        if (active) setGroupData(res.data?.data);
+      } catch (err) {
+        console.error("Failed to load group:", err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [groupId, refreshKey]);
 
   const handleAddMember = async (e) => {
     e.preventDefault();
@@ -130,7 +148,7 @@ const GroupDetailView = ({
           </button>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-2xl">{group.icon || "👥"}</span>
+              <span className="text-2xl"><EmojiIcon emoji={group.icon || "👥"} /></span>
               <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white">
                 {group.name}
               </h1>
@@ -156,9 +174,20 @@ const GroupDetailView = ({
           <button
             type="button"
             onClick={() => onSettleUp(null, 0, group)}
-            className="add-btn"
+            className="card-btn"
           >
             <LuHandCoins className="text-base" /> Settle Up
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("members");
+              setShowAddMember(true);
+            }}
+            className="card-btn"
+            title="Add member"
+          >
+            <LuUserPlus className="text-sm" /> Add Member
           </button>
           <button
             type="button"
@@ -264,7 +293,7 @@ const GroupDetailView = ({
                   : "text-gray-500 hover:text-gray-900 dark:hover:text-white"
               }`}
             >
-              ⚡ Simplified ({simplifiedDebts.length})
+              <span className="inline-flex items-center gap-1.5"><LuZap /> Simplified ({simplifiedDebts.length})</span>
             </button>
             <button
               type="button"
@@ -436,12 +465,12 @@ const GroupDetailView = ({
               {expenses.map((exp) => (
                 <div
                   key={exp._id}
-                  onClick={() => onEditExpense(exp)}
-                  className="card card-interactive p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  onClick={() => (onViewExpense ? onViewExpense(exp) : onEditExpense(exp))}
+                  className="card cursor-pointer p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-900/40 text-2xl flex items-center justify-center shrink-0">
-                      {emojiFor(exp.title)}
+                    <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-900/40 text-xl flex items-center justify-center shrink-0">
+                      <CategoryIcon text={exp.title} />
                     </div>
                     <div>
                       <h4 className="text-base font-bold text-gray-900 dark:text-white">
@@ -605,7 +634,7 @@ const GroupDetailView = ({
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 text-lg flex items-center justify-center font-bold shrink-0">
-                      ✓
+                      <LuCheck />
                     </div>
                     <div>
                       <h4 className="text-sm font-bold text-gray-900 dark:text-white">
@@ -623,9 +652,31 @@ const GroupDetailView = ({
                     </div>
                   </div>
 
-                  <span className="text-base font-black text-emerald-600 dark:text-emerald-400">
-                    {formatCurrency(s.amount)}
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-base font-black text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(s.amount)}
+                    </span>
+                    {onDeleteSettlement && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (
+                            await confirm({
+                              title: "Delete payment?",
+                              message: `Remove the ${formatCurrency(s.amount)} settlement from ${s.payer?.name} to ${s.payee?.name}?`,
+                              confirmLabel: "Delete",
+                            })
+                          ) {
+                            onDeleteSettlement(s._id);
+                          }
+                        }}
+                        className="icon-btn icon-btn-danger"
+                        title="Delete payment"
+                      >
+                        <LuTrash2 className="text-sm" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

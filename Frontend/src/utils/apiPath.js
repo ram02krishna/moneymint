@@ -79,6 +79,7 @@ export const API_PATHS = {
     SETTLEMENTS: {
       GET_ALL: "/api/v1/split/settlements",
       CREATE: "/api/v1/split/settlements",
+      DELETE: (id) => `/api/v1/split/settlements/${id}`,
     },
     ACTIVITY: "/api/v1/split/activity",
     ANALYTICS: "/api/v1/split/analytics",

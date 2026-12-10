@@ -1,6 +1,6 @@
-import { formatCurrency, emojiFor } from "../../utils/helper";
+import { formatCurrency } from "../../utils/helper";
 import { useState, useEffect } from "react";
-import { LuHandCoins, LuReceipt, LuTrash2 } from "react-icons/lu";
+import { LuHandCoins, LuReceipt, LuTrash2, LuCheck } from "react-icons/lu";
 import Modal from "../layouts/Modal";
 import CharAvatar from "../Cards/CharAvatar";
 import EmptyState from "../ui/EmptyState";
@@ -8,6 +8,7 @@ import LoadingSpinner from "../LoadingSpinner";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPath";
 import { useConfirm } from "../../hooks/useConfirm";
+import { CategoryIcon } from "../ui/AppIcon";
 
 const FriendDetailModal = ({
   isOpen,
@@ -17,15 +18,15 @@ const FriendDetailModal = ({
   onDeleteFriend,
 }) => {
   const confirm = useConfirm();
-  const [loading, setLoading] = useState(true);
+  const [loadedFriendId, setLoadedFriendId] = useState(null);
   const [friendData, setFriendData] = useState(null);
   const [activeTab, setActiveTab] = useState("expenses"); // "expenses" or "settlements"
+  const loading = isOpen && !!friend && loadedFriendId !== friend._id;
 
   useEffect(() => {
     if (!isOpen || !friend) return;
 
     let active = true;
-    setLoading(true);
 
     const fetchFriendDetails = async () => {
       try {
@@ -38,7 +39,7 @@ const FriendDetailModal = ({
       } catch (err) {
         console.error("Error loading friend detail:", err);
       } finally {
-        if (active) setLoading(false);
+        if (active) setLoadedFriendId(friend._id);
       }
     };
 
@@ -107,7 +108,7 @@ const FriendDetailModal = ({
                 </span>
               ) : (
                 <span className="badge badge-purple text-sm font-bold px-3 py-1">
-                  ✓ Settled up
+                  <span className="inline-flex items-center gap-1.5"><LuCheck /> Settled up</span>
                 </span>
               )}
             </div>
@@ -174,7 +175,7 @@ const FriendDetailModal = ({
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-900/40 text-lg flex items-center justify-center shrink-0">
-                        {emojiFor(exp.title)}
+                        <CategoryIcon text={exp.title} />
                       </div>
                       <div>
                         <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
@@ -218,7 +219,7 @@ const FriendDetailModal = ({
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 text-lg flex items-center justify-center shrink-0">
-                      ✓
+                      <LuCheck />
                     </div>
                     <div>
                       <h4 className="text-sm font-semibold text-gray-900 dark:text-white">

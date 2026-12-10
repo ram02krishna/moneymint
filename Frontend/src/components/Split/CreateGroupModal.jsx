@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
-import { LuUsers, LuPlus, LuX, LuCheck } from "react-icons/lu";
+import { useState } from "react";
+import { LuUsers, LuPlus, LuX, LuCheck, LuZap } from "react-icons/lu";
 import Modal from "../layouts/Modal";
+import ModernSelect from "../Inputs/ModernSelect";
 import { GROUP_CATEGORIES } from "../../utils/splitHelper";
 import {  } from "../../utils/helper";
 
@@ -27,33 +28,36 @@ const CreateGroupModal = ({
   const [newMemberEmail, setNewMemberEmail] = useState("");
 
   const [error, setError] = useState("");
+  const [prevInitKey, setPrevInitKey] = useState("");
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    if (initialData) {
-      setName(initialData.name || "");
-      setDescription(initialData.description || "");
-      setCategory(initialData.category || "Trip");
-      setIcon(initialData.icon || "✈️");
-      setSimplifyDebts(
-        initialData.simplifyDebts !== undefined ? initialData.simplifyDebts : true,
-      );
-      setSelectedFriendIds(new Set());
-      setCustomMembers([]);
-    } else {
-      setName("");
-      setDescription("");
-      setCategory("Trip");
-      setIcon("✈️");
-      setSimplifyDebts(true);
-      setSelectedFriendIds(new Set());
-      setCustomMembers([]);
-      setNewMemberName("");
-      setNewMemberEmail("");
-      setError("");
+  const initKey = isOpen ? (initialData?._id || "new") : "";
+  if (initKey !== prevInitKey) {
+    setPrevInitKey(initKey);
+    if (isOpen) {
+      if (initialData) {
+        setName(initialData.name || "");
+        setDescription(initialData.description || "");
+        setCategory(initialData.category || "Trip");
+        setIcon(initialData.icon || "✈️");
+        setSimplifyDebts(
+          initialData.simplifyDebts !== undefined ? initialData.simplifyDebts : true,
+        );
+        setSelectedFriendIds(new Set());
+        setCustomMembers([]);
+      } else {
+        setName("");
+        setDescription("");
+        setCategory("Trip");
+        setIcon("✈️");
+        setSimplifyDebts(true);
+        setSelectedFriendIds(new Set());
+        setCustomMembers([]);
+        setNewMemberName("");
+        setNewMemberEmail("");
+        setError("");
+      }
     }
-  }, [isOpen, initialData]);
+  }
 
   const handleCategoryChange = (catId) => {
     setCategory(catId);
@@ -112,13 +116,25 @@ const CreateGroupModal = ({
       }
     });
 
-    // Custom members
+    // Custom members (also include any pending input if user didn't click Add)
     customMembers.forEach((cm) => {
       membersList.push({
         name: cm.name,
         email: cm.email,
       });
     });
+
+    if (!initialData && (newMemberName.trim() || newMemberEmail.trim())) {
+      membersList.push({
+        name: newMemberName.trim() || newMemberEmail.split("@")[0],
+        email: newMemberEmail.trim().toLowerCase(),
+      });
+    }
+
+    if (!initialData && membersList.length === 0) {
+      setError("Add at least 1 other member so the group has 2 or more people");
+      return;
+    }
 
     const payload = {
       name: name.trim(),
@@ -169,17 +185,12 @@ const CreateGroupModal = ({
 
           <div>
             <label className="field-label mb-1.5 block">Category</label>
-            <select
+            <ModernSelect
+              ariaLabel="Category"
               value={category}
-              onChange={(e) => handleCategoryChange(e.target.value)}
-              className="input-box cursor-pointer"
-            >
-              {GROUP_CATEGORIES.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.icon} {cat.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => handleCategoryChange(val)}
+              options={GROUP_CATEGORIES.map((cat) => ({ value: cat.id, label: cat.name }))}
+            />
           </div>
         </div>
 
@@ -199,7 +210,7 @@ const CreateGroupModal = ({
         <div className="p-4 bg-purple-50/60 dark:bg-purple-950/20 border border-purple-100 dark:border-purple-800/60 rounded-2xl flex items-center justify-between gap-4">
           <div>
             <h4 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-              <span>⚡ Simplify Group Debts</span>
+              <span className="inline-flex items-center gap-1.5"><LuZap /> Simplify Group Debts</span>
               <span className="badge badge-purple text-[10px]">Recommended</span>
             </h4>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
@@ -221,9 +232,14 @@ const CreateGroupModal = ({
         {/* Add Members from Friends */}
         {!initialData && (
           <div className="space-y-3">
-            <label className="field-label block">
-              Add Members from Friends ({selectedFriendIds.size} selected)
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="field-label !mb-0 block">
+                Group Members * ({1 + selectedFriendIds.size + customMembers.length} people)
+              </label>
+              <span className="text-[11px] text-gray-400">
+                You + at least 1 other person
+              </span>
+            </div>
             {friends.length === 0 ? (
               <p className="text-xs text-gray-400 italic">
                 You haven&apos;t added any friends yet. You can still invite members by email below!
