@@ -12,17 +12,19 @@ import { getErrorMessage } from "../utils/helper";
  *
  * `pick(body)` turns the response body into { items, totalPages }.
  */
-export const usePagedList = ({ path, month, pageSize, pick, errorMessage }) => {
+export const usePagedList = ({ path, month, pageSize, extraQuery = "", pick, errorMessage }) => {
   const [items, setItems] = useState([]);
+  const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [pageMonth, setPageMonth] = useState(month);
-  if (pageMonth !== month) {
-    setPageMonth(month);
+  const nextScope = `${month}|${extraQuery}`;
+  const [scope, setScope] = useState(nextScope);
+  if (scope !== nextScope) {
+    setScope(nextScope);
     setPage(1);
   }
 
@@ -37,13 +39,14 @@ export const usePagedList = ({ path, month, pageSize, pick, errorMessage }) => {
   const requestId = useRef(0);
   useEffect(() => {
     const id = ++requestId.current;
-    const url = `${path}?month=${month}&page=${page}&limit=${pageSize}`;
+    const url = `${path}?month=${month}&page=${page}&limit=${pageSize}${extraQuery ? `&${extraQuery}` : ""}`;
     const cached = getCachedData(url);
 
     const apply = (body) => {
       const result = latest.current.pick(body);
       setItems(result.items || []);
       setTotalPages(result.totalPages || 1);
+      setMeta(result.meta ?? null);
     };
 
     (async () => {
@@ -68,7 +71,7 @@ export const usePagedList = ({ path, month, pageSize, pick, errorMessage }) => {
         if (id === requestId.current) setLoading(false);
       }
     })();
-  }, [path, month, page, pageSize, reloadKey]);
+  }, [path, month, page, pageSize, extraQuery, reloadKey]);
 
-  return { items, loading, error, page, setPage, totalPages, reload };
+  return { items, meta, loading, error, page, setPage, totalPages, reload };
 };

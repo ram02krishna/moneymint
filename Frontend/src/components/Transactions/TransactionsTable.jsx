@@ -1,14 +1,15 @@
 import { LuPencil, LuTrash2 } from "react-icons/lu";
-import { emojiFor, formatCurrency, formatDate } from "../../utils/helper";
+import { formatCurrency, formatDate } from "../../utils/helper";
+import { CategoryIcon } from "../ui/AppIcon";
 
 // Rows from the combined feed carry their own `type`; rows from the Income/Expense pages use the `type` prop.
 const kindOf = (item, fallback) => item.type || (item.source ? "income" : fallback);
 
 const HEAD = "px-3 md:px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider";
 
-const TransactionsTable = ({ data, onEdit, onDelete, showActions = true, type = "income" }) => {
+const TransactionsTable = ({ data, onEdit, onDelete, showActions = true, type = "income", emptyState = null }) => {
   if (!data || data.length === 0) {
-    return <div className="text-center py-8 text-gray-500 dark:text-gray-400">No transactions to show</div>;
+    return emptyState || <div className="text-center py-8 text-gray-500 dark:text-gray-400">No transactions to show</div>;
   }
 
   return (
@@ -36,6 +37,7 @@ const TransactionsTable = ({ data, onEdit, onDelete, showActions = true, type = 
           {data.map((item) => {
             const kind = kindOf(item, type);
             const isIncome = kind === "income";
+            const noteText = item.note || item.description;
 
             return (
               <tr key={item._id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
@@ -49,11 +51,17 @@ const TransactionsTable = ({ data, onEdit, onDelete, showActions = true, type = 
                       }`}
                       aria-hidden="true"
                     >
-                      {emojiFor(`${item.category || item.source || ""} ${item.title || ""}`, kind)}
+                      <CategoryIcon text={`${item.category || item.source || ""} ${item.title || ""}`} type={kind} />
                     </div>
-                    <div className="ml-3 md:ml-4 max-w-[140px] sm:max-w-[200px] md:max-w-none">
+                    <div className="ml-3 md:ml-4 max-w-[160px] sm:max-w-[240px] md:max-w-xs">
                       <div className="text-sm font-medium text-gray-900 dark:text-white truncate">{item.title}</div>
-                      <div className="text-sm text-gray-500 dark:text-gray-400 truncate">{item.category || item.source}</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                        {item.category || item.source}
+                        <span className="md:hidden"> · {formatDate(item.date)}</span>
+                      </div>
+                      {noteText && (
+                        <div className="text-[11px] text-gray-400 dark:text-gray-500 truncate mt-0.5">{noteText}</div>
+                      )}
                     </div>
                   </div>
                 </td>
