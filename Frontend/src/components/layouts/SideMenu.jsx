@@ -1,19 +1,25 @@
 import { useContext } from "react";
 import { useNavigate } from "react-router-dom";
-import { SIDE_MENU_DATA } from "../../utils/data";
+import { SIDE_MENU_DATA, SIDE_MENU_GROUPS } from "../../utils/data";
 import { UserContext } from "../../context/UserContextDefinition";
 import CharAvatar from "../Cards/CharAvatar";
+import { LuLogOut, LuX } from "react-icons/lu";
 import { version } from "../../../package.json";
 
-const SideMenu = ({ activeMenu, onClose }) => {
+// Grouped navigation. Fixed under the top bar on desktop; fills the slide-in drawer on mobile.
+const SideMenu = ({ activeMenu, onClose, drawer = false }) => {
   const { user, clearUser } = useContext(UserContext);
   const navigate = useNavigate();
 
+  const logout = () => {
+    // clearUser removes only the session; wiping all of localStorage would also forget the theme
+    clearUser();
+    navigate("/login");
+  };
+
   const handleClick = (path) => {
     if (path === "/logout") {
-      // clearUser removes only the session; wiping all of localStorage would also forget the theme
-      clearUser();
-      navigate("/login");
+      logout();
       return;
     }
 
@@ -21,64 +27,95 @@ const SideMenu = ({ activeMenu, onClose }) => {
     navigate(path);
   };
 
+  const items = SIDE_MENU_DATA.filter((item) => item.path !== "/logout");
+
   return (
     <nav
       aria-label="Main"
-      className="w-64 h-full bg-white dark:bg-gray-800 border-r border-gray-100 dark:border-gray-700 flex flex-col shadow-sm lg:fixed lg:top-[61px] lg:left-0 lg:h-[calc(100dvh-61px)] lg:z-40"
+      className={`flex flex-col border-r border-gray-200/70 dark:border-gray-800 ${
+        drawer
+          ? "w-full h-full bg-white dark:bg-gray-900 pt-5"
+          : "fixed top-(--nav-h) left-0 z-40 w-(--sidebar-w) h-[calc(100dvh-var(--nav-h))] bg-white/70 dark:bg-gray-900/60 backdrop-blur-xl pt-4"
+      }`}
     >
-      <div className="flex flex-col items-center justify-center gap-2.5 mt-6 mb-5">
-        <div className="relative">
-          {user?.profileImageUrl ? (
-            <img
-              src={user.profileImageUrl}
-              alt="Profile"
-              className="w-16 h-16 rounded-full object-cover shadow-md ring-4 ring-purple-100 dark:ring-purple-900/40"
-            />
-          ) : (
-            <CharAvatar fullName={user?.fullName || "User"} width="w-16" height="h-16" style="text-xl" />
-          )}
-          <div className="absolute bottom-1 right-1 w-3.5 h-3.5 bg-green-400 border-2 border-white dark:border-gray-800 rounded-full" />
+      {drawer && (
+        <div className="px-5 pb-4 flex items-center gap-2.5">
+          <img src="/favicon.svg" alt="" width="32" height="32" className="h-8 w-8 rounded-lg" />
+          <span className="text-lg font-extrabold tracking-tight text-gray-900 dark:text-white">
+            Money<span className="text-gradient">Mint</span>
+          </span>
+          <button type="button" className="icon-btn ml-auto -mr-2" onClick={onClose} aria-label="Close menu">
+            <LuX className="text-xl" />
+          </button>
         </div>
+      )}
 
-        <div className="text-center">
-          <h2 className="text-gray-900 dark:text-white font-semibold text-base">{user?.fullName || "User"}</h2>
-          <p className="text-gray-500 dark:text-gray-400 text-xs font-medium mt-0.5 max-w-[180px] truncate">{user?.email}</p>
-        </div>
+      <div className="flex-1 px-3 overflow-y-auto no-scrollbar space-y-5 pb-4">
+        {SIDE_MENU_GROUPS.filter((group) => group !== "Account").map((group) => (
+          <div key={group}>
+            <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400 dark:text-gray-500">
+              {group}
+            </p>
+            <div className="space-y-0.5">
+              {items
+                .filter((item) => item.group === group)
+                .map((item) => {
+                  const isActive = activeMenu === item.label;
+                  const Icon = item.icon;
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="nav-item group"
+                      onClick={() => handleClick(item.path)}
+                      aria-current={isActive ? "page" : undefined}
+                    >
+                      <Icon
+                        className={`text-[1.15rem] shrink-0 transition-colors ${
+                          isActive ? "text-purple-600 dark:text-purple-300" : "text-gray-400 group-hover:text-purple-500"
+                        }`}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        ))}
       </div>
 
-      <div className="flex-1 px-4 space-y-1 overflow-y-auto no-scrollbar">
-        {SIDE_MENU_DATA.map((item) => {
-          const isLogout = item.path === "/logout";
-          const isActive = activeMenu === item.label;
-          const Icon = item.icon;
-
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={`w-full flex items-center gap-3 text-sm py-2.5 px-4 rounded-xl transition-colors duration-200 group cursor-pointer ${
-                isLogout
-                  ? "mt-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20"
-                  : isActive
-                    ? "bg-linear-to-r from-purple-600 to-purple-500 text-white font-semibold shadow-md shadow-purple-500/25"
-                    : "text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60"
-              }`}
-              onClick={() => handleClick(item.path)}
-              aria-current={isActive ? "page" : undefined}
-            >
-              <Icon
-                className={`text-lg ${
-                  isLogout ? "text-red-500" : isActive ? "text-white" : "text-gray-400 dark:text-gray-500 group-hover:text-purple-500"
-                }`}
-              />
-              <span>{item.label}</span>
-              {item.isNew && !isActive && <span className="ml-auto badge badge-purple">New</span>}
-            </button>
-          );
-        })}
+      {/* Account footer: profile shortcut, settings and logout */}
+      <div className="p-3 border-t border-gray-200/70 dark:border-gray-800">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => handleClick("/settings")}
+            aria-current={activeMenu === "Settings" ? "page" : undefined}
+            className="nav-item !gap-3 flex-1 min-w-0 !py-2"
+          >
+            {user?.profileImageUrl ? (
+              <img src={user.profileImageUrl} alt="" width="36" height="36" className="w-9 h-9 rounded-full object-cover shrink-0" />
+            ) : (
+              <CharAvatar fullName={user?.fullName || "User"} width="w-9" height="h-9" style="text-sm" />
+            )}
+            <span className="min-w-0 text-left">
+              <span className="block text-sm font-semibold text-gray-900 dark:text-white truncate">{user?.fullName || "User"}</span>
+              <span className="block text-xs text-gray-500 dark:text-gray-400 truncate font-normal">{user?.email}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleClick("/logout")}
+            className="icon-btn icon-btn-danger !p-2.5 shrink-0"
+            aria-label="Log out"
+            title="Log out"
+          >
+            <LuLogOut className="text-lg" />
+          </button>
+        </div>
+        <p className="mt-1 text-center text-[11px] text-gray-400 dark:text-gray-600">v{version}</p>
       </div>
-
-      <p className="p-4 text-center text-xs text-gray-300 dark:text-gray-600">v{version}</p>
     </nav>
   );
 };

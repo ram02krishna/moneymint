@@ -1,6 +1,6 @@
 import { useState, useContext, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FiUser, FiMail, FiKey, FiClock, FiRefreshCw, FiArrowLeft, FiCheckCircle } from "react-icons/fi";
+import { LuUser, LuMail, LuKey, LuClock, LuRefreshCw, LuArrowLeft, LuCircleCheck } from "react-icons/lu";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPath";
 import { UserContext } from "../../context/UserContextDefinition";
@@ -166,7 +166,7 @@ const SignUp = () => {
 
           <IconField
             label="Full Name"
-            icon={FiUser}
+            icon={LuUser}
             type="text"
             placeholder="Enter your full name"
             value={fullName}
@@ -175,7 +175,7 @@ const SignUp = () => {
           />
           <IconField
             label="Email Address"
-            icon={FiMail}
+            icon={LuMail}
             type="email"
             placeholder="user@example.com"
             value={email}
@@ -224,7 +224,7 @@ const SignUp = () => {
         }}
         className="inline-flex items-center gap-1.5 text-sm font-medium text-purple-600 dark:text-purple-400 hover:text-purple-700 cursor-pointer"
       >
-        <FiArrowLeft /> Back to registration details
+        <LuArrowLeft /> Back to registration details
       </button>
 
       <p className="text-center text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
@@ -239,7 +239,7 @@ const SignUp = () => {
             : "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400"
         }`}
       >
-        <FiClock className={`text-lg ${timeLeft > 0 ? "animate-pulse" : ""}`} />
+        <LuClock className={`text-lg ${timeLeft > 0 ? "animate-pulse" : ""}`} />
         <span className="text-sm font-medium">
           {timeLeft > 0 ? (
             <>
@@ -254,7 +254,7 @@ const SignUp = () => {
       <form className="space-y-5" onSubmit={handleVerifyAndRegister} noValidate>
         <IconField
           label="Verification Code"
-          icon={FiKey}
+          icon={LuKey}
           type="text"
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -277,7 +277,7 @@ const SignUp = () => {
             disabled={!canResend || resending || loading}
             className="font-semibold inline-flex items-center gap-1.5 text-purple-600 dark:text-purple-400 hover:text-purple-700 disabled:text-gray-400 dark:disabled:text-gray-500 disabled:cursor-not-allowed cursor-pointer"
           >
-            <FiRefreshCw className={resending ? "animate-spin" : ""} />
+            <LuRefreshCw className={resending ? "animate-spin" : ""} />
             {resending ? "Sending..." : canResend ? "Resend code" : `Resend in ${timeLeft}s`}
           </button>
         </div>
@@ -285,7 +285,7 @@ const SignUp = () => {
         <FormAlert>{error}</FormAlert>
         {successMessage && (
           <p role="status" className="flex items-center justify-center gap-2 text-sm p-2.5 rounded-lg text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20">
-            <FiCheckCircle className="shrink-0" /> {successMessage}
+            <LuCircleCheck className="shrink-0" /> {successMessage}
           </p>
         )}
 

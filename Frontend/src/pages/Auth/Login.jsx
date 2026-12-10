@@ -1,6 +1,6 @@
 import { useState, useContext } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FiMail } from "react-icons/fi";
+import { LuMail } from "react-icons/lu";
 import { UserContext } from "../../context/UserContextDefinition";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPath";
@@ -55,7 +55,7 @@ const Login = () => {
       <form className="space-y-5" onSubmit={handleLogin} noValidate>
         <IconField
           label="Email Address"
-          icon={FiMail}
+          icon={LuMail}
           type="email"
           placeholder="Enter your email"
           value={email}

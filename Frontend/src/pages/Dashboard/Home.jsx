@@ -51,7 +51,7 @@ const Home = () => {
             <div>
               <p className="text-purple-100 text-sm font-medium">{monthName}</p>
               <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight mt-1">
-                {greeting}, {firstName} 👋
+                {greeting}, {firstName}
               </h1>
               <p className="text-purple-100 text-sm mt-2 max-w-md">
                 {incomeNow || expenseNow

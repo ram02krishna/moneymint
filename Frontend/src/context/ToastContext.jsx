@@ -5,17 +5,17 @@ import { ToastContext } from "./ToastContextDefinition";
 const STYLES = {
   success: {
     icon: LuCircleCheck,
-    ring: "border-green-200 dark:border-green-800/60",
+    ring: "border-emerald-200 dark:border-emerald-400/25",
     iconColor: "text-green-500",
   },
   error: {
     icon: LuCircleAlert,
-    ring: "border-red-200 dark:border-red-800/60",
+    ring: "border-red-200 dark:border-red-400/25",
     iconColor: "text-red-500",
   },
   info: {
     icon: LuInfo,
-    ring: "border-purple-200 dark:border-purple-800/60",
+    ring: "border-purple-200 dark:border-purple-400/25",
     iconColor: "text-purple-500",
   },
 };
@@ -52,7 +52,7 @@ export const ToastProvider = ({ children }) => {
     <ToastContext.Provider value={value}>
       {children}
       <div
-        className="fixed bottom-5 right-5 z-[200] flex flex-col gap-3 w-[calc(100vw-2.5rem)] max-w-sm pointer-events-none"
+        className="fixed right-4 sm:right-5 bottom-5 max-lg:bottom-[calc(var(--bottom-nav-h)+1rem+env(safe-area-inset-bottom,0px))] z-[200] flex flex-col gap-3 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
         aria-live="polite"
       >
         {items.map((t) => {
@@ -62,7 +62,7 @@ export const ToastProvider = ({ children }) => {
             <div
               key={t.id}
               role={t.type === "error" ? "alert" : "status"}
-              className={`animate-slide-right pointer-events-auto flex items-start gap-3 bg-white dark:bg-gray-800 border ${s.ring} rounded-xl shadow-xl px-4 py-3`}
+              className={`animate-slide-right pointer-events-auto flex items-start gap-3 bg-white dark:bg-gray-800 border ${s.ring} rounded-2xl shadow-2xl shadow-black/10 dark:shadow-black/50 px-4 py-3`}
             >
               <Icon className={`text-xl mt-0.5 shrink-0 ${s.iconColor}`} />
               <p className="flex-1 text-sm text-gray-800 dark:text-gray-100 leading-snug">

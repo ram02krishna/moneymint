@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { FiMail, FiKey } from "react-icons/fi";
+import { LuMail, LuKey } from "react-icons/lu";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPath";
 import { getErrorMessage } from "../../utils/helper";
@@ -58,7 +58,7 @@ const ResetPassword = () => {
       <form className="space-y-5" onSubmit={handleResetPassword} noValidate>
         <IconField
           label="Email Address"
-          icon={FiMail}
+          icon={LuMail}
           type="email"
           placeholder="Enter your email"
           value={email}
@@ -67,7 +67,7 @@ const ResetPassword = () => {
         />
         <IconField
           label="Reset Code"
-          icon={FiKey}
+          icon={LuKey}
           type="text"
           inputMode="numeric"
           placeholder="Enter 6-digit code"

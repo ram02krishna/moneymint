@@ -1,3 +1,4 @@
+import { LuX } from "react-icons/lu";
 import { useEffect, useId, useRef } from "react";
 import ReactDOM from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -50,7 +51,7 @@ const Modal = ({
       {isOpen && (
         <motion.div
           key="backdrop"
-          className="fixed inset-0 z-[100] flex justify-center items-center overflow-y-auto overflow-x-hidden p-3 sm:p-4 md:p-6 bg-gray-900/60 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex justify-center items-end sm:items-center overflow-y-auto overflow-x-hidden p-0 sm:p-4 md:p-6 bg-gray-950/60 backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -65,29 +66,28 @@ const Modal = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className={`relative w-full ${maxWidth} my-auto outline-none`}
-            initial={{ opacity: 0, y: 16, scale: 0.97 }}
+            className={`relative w-full ${maxWidth} sm:my-auto outline-none`}
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.97 }}
+            exit={{ opacity: 0, y: 16, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 380, damping: 32 }}
           >
-            <div className="relative bg-white dark:bg-gray-800 rounded-3xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)] border border-gray-100 dark:border-gray-700 flex flex-col max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3.5rem)] overflow-hidden">
-              <div className="flex items-center justify-between px-5 sm:px-6 md:px-8 py-4 sm:py-5 border-b border-gray-100 dark:border-gray-700/50 bg-gray-50/50 dark:bg-gray-800/50 rounded-t-3xl shrink-0">
-                <h3 id={titleId} className="text-xl font-bold text-gray-900 dark:text-white truncate pr-2">
+            <div className="relative bg-white dark:bg-gray-800 rounded-t-3xl sm:rounded-3xl shadow-[0_24px_70px_-20px_rgba(0,0,0,0.5)] border border-gray-200/70 dark:border-white/10 flex flex-col max-h-[92dvh] sm:max-h-[calc(100dvh-3.5rem)] overflow-hidden">
+              <div className="sm:hidden mx-auto mt-2.5 h-1 w-10 rounded-full bg-gray-300 dark:bg-white/20 shrink-0" aria-hidden="true" />
+              <div className="flex items-center justify-between px-5 sm:px-6 md:px-8 py-3.5 sm:py-5 border-b border-gray-100 dark:border-white/8 shrink-0">
+                <h3 id={titleId} className="text-lg sm:text-xl font-bold tracking-tight text-gray-900 dark:text-white truncate pr-2">
                   {title}
                 </h3>
                 <button
                   type="button"
-                  className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full w-9 h-9 inline-flex shrink-0 justify-center items-center transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-purple-500/30"
+                  className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full w-9 h-9 inline-flex shrink-0 justify-center items-center transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-purple-500/30"
                   onClick={onClose}
                   aria-label="Close dialog"
                 >
-                  <svg className="w-4 h-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14">
-                    <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6" />
-                  </svg>
+                  <LuX className="text-lg" aria-hidden="true" />
                 </button>
               </div>
-              <div className="p-5 sm:p-6 md:p-8 overflow-y-auto flex-1 custom-scrollbar">
+              <div className="p-5 sm:p-6 md:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-y-auto flex-1 custom-scrollbar">
                 {children}
               </div>
             </div>

@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { FiLock, FiEye, FiEyeOff } from "react-icons/fi";
+import { LuLock, LuEye, LuEyeOff } from "react-icons/lu";
 
 // Labelled input with a leading icon, built on the shared .input-box style.
 export const IconField = ({ label, icon: Icon, trailing, className = "", ...inputProps }) => {
@@ -25,7 +25,7 @@ export const PasswordField = ({ label = "Password", ...props }) => {
   return (
     <IconField
       label={label}
-      icon={FiLock}
+      icon={LuLock}
       type={visible ? "text" : "password"}
       trailing={
         <button
@@ -34,7 +34,7 @@ export const PasswordField = ({ label = "Password", ...props }) => {
           className="absolute top-1/2 -translate-y-1/2 right-3 p-1 text-gray-400 hover:text-purple-500 cursor-pointer"
           aria-label={visible ? "Hide password" : "Show password"}
         >
-          {visible ? <FiEyeOff /> : <FiEye />}
+          {visible ? <LuEyeOff /> : <LuEye />}
         </button>
       }
       {...props}

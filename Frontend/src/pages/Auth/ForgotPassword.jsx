@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FiMail } from "react-icons/fi";
+import { LuMail } from "react-icons/lu";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPath";
 import { validateEmail, getErrorMessage } from "../../utils/helper";
@@ -51,7 +51,7 @@ const ForgotPassword = () => {
       <form className="space-y-5" onSubmit={handleForgotPassword} noValidate>
         <IconField
           label="Email Address"
-          icon={FiMail}
+          icon={LuMail}
           type="email"
           placeholder="Enter your email"
           value={email}
