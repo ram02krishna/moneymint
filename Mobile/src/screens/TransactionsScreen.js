@@ -9,15 +9,22 @@ import { useToast } from "../context/ToastContext";
 import client, { getErrorMessage } from "../api/client";
 import { API_PATHS } from "../api/paths";
 import { downloadExcel, exportPdf } from "../utils/export";
-import { inr, monthKey, monthLabel, pad } from "../utils/format";
+import { inr, monthKey, monthLabel } from "../utils/format";
 
 const LIMIT = 20;
+const SORTS = [
+  ["newest", "Newest"],
+  ["oldest", "Oldest"],
+  ["highest", "Highest ₹"],
+  ["lowest", "Lowest ₹"],
+];
 
 export default function TransactionsScreen({ navigation, route }) {
   const { colors } = useTheme();
   const toast = useToast();
   const [month, setMonth] = useState(new Date());
   const [filter, setFilter] = useState("all"); // all | income | expense
+  const [sort, setSort] = useState("newest"); // newest | oldest | highest | lowest
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState(""); // debounced
   const [items, setItems] = useState([]);
@@ -56,49 +63,30 @@ export default function TransactionsScreen({ navigation, route }) {
 
   const fetchPage = useCallback(
     async (p) => {
-      const y = month.getFullYear();
-      const m = month.getMonth();
-      const start = `${y}-${pad(m + 1)}-01`;
-      const end = `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}`;
-      const q = search ? `&search=${encodeURIComponent(search)}` : "";
-      const range = `startDate=${start}&endDate=${end}${q}`;
+      let url = `${API_PATHS.TRANSACTIONS}?month=${monthKey(month)}&page=${p}&limit=${LIMIT}`;
+      if (filter !== "all") url += `&type=${filter}`;
+      if (search) url += `&search=${encodeURIComponent(search)}`;
+      if (sort !== "newest") url += `&sort=${sort}`;
 
-      if (filter === "all" && !search) {
-        const res = await client.get(`${API_PATHS.TRANSACTIONS}?month=${monthKey(month)}&page=${p}&limit=${LIMIT}`);
-        return { rows: res.data.data.transactions, pages: res.data.pagination?.totalPages || 1 };
-      }
-      if (filter === "all") {
-        // search across both income and expenses, merged by date
-        const [i, e] = await Promise.all([
-          client.get(`${API_PATHS.INCOME}?${range}&page=1&limit=50`),
-          client.get(`${API_PATHS.EXPENSE}?${range}&page=1&limit=50`),
-        ]);
-        const rows = [
-          ...i.data.data.incomes.map((r) => ({ ...r, type: "income" })),
-          ...e.data.data.expenses.map((r) => ({ ...r, type: "expense" })),
-        ].sort((a, b) => new Date(b.date) - new Date(a.date));
-        return { rows, pages: 1 };
-      }
-      const base = filter === "income" ? API_PATHS.INCOME : API_PATHS.EXPENSE;
-      const res = await client.get(`${base}?${range}&page=${p}&limit=${LIMIT}`);
-      const list = filter === "income" ? res.data.data.incomes : res.data.data.expenses;
-      return { rows: list.map((r) => ({ ...r, type: filter })), pages: res.data.pagination?.totalPages || 1 };
+      const res = await client.get(url);
+      return {
+        rows: res.data.data.transactions || [],
+        pages: res.data.pagination?.totalPages || 1,
+        summary: res.data.summary,
+      };
     },
-    [month, filter, search],
+    [month, filter, search, sort],
   );
 
   const loadFirst = useCallback(async () => {
     const id = ++requestId.current;
     try {
-      const [{ rows, pages }, sum] = await Promise.all([
-        fetchPage(1),
-        client.get(`${API_PATHS.DASHBOARD.GET_MONTHLY_SUMMARY}?month=${monthKey(month)}`).catch(() => null),
-      ]);
+      const { rows, pages, summary } = await fetchPage(1);
       if (id !== requestId.current) return;
       page.current = 1;
       totalPages.current = pages;
       setItems(rows);
-      if (sum) setTotals({ income: sum.data.data.totalIncome || 0, expense: sum.data.data.totalExpense || 0 });
+      if (summary) setTotals({ income: summary.totalIncome || 0, expense: summary.totalExpense || 0 });
     } catch (e) {
       if (id === requestId.current) toast.error(getErrorMessage(e, "Could not load transactions"));
     } finally {
@@ -107,7 +95,7 @@ export default function TransactionsScreen({ navigation, route }) {
         setRefreshing(false);
       }
     }
-  }, [fetchPage, month, toast]);
+  }, [fetchPage, toast]);
 
   useFocusEffect(useCallback(() => { loadFirst(); }, [loadFirst]));
 
@@ -130,9 +118,10 @@ export default function TransactionsScreen({ navigation, route }) {
     setExporting(kind);
     try {
       if (kind === "excel") {
-        if (filter === "income") await downloadExcel(API_PATHS.DOWNLOAD.INCOME, "income_data.xlsx");
-        else if (filter === "expense") await downloadExcel(API_PATHS.DOWNLOAD.EXPENSE, "expense_data.xlsx");
-        else await downloadExcel(`${API_PATHS.DOWNLOAD.TRANSACTIONS}?month=${monthKey(month)}`, `transactions_${monthKey(month)}.xlsx`);
+        let url = `${API_PATHS.DOWNLOAD.TRANSACTIONS}?month=${monthKey(month)}`;
+        if (filter !== "all") url += `&type=${filter}`;
+        if (search) url += `&search=${encodeURIComponent(search)}`;
+        await downloadExcel(url, `transactions_${monthKey(month)}.xlsx`);
       } else {
         const title = `${filter === "income" ? "Income" : filter === "expense" ? "Expense" : "Transactions"} - ${monthLabel(month)}`;
         await exportPdf(title, items);
@@ -166,9 +155,14 @@ export default function TransactionsScreen({ navigation, route }) {
               right={<IconButton name="download-outline" color={colors.primary} size={24} onPress={() => setExportOpen(true)} />}
             />
             <MonthSwitcher month={month} onChange={(m) => { setLoading(true); setMonth(m); }} />
-            <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
+            <View style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
               {[["all", "All"], ["income", "Income"], ["expense", "Expense"]].map(([v, l]) => (
                 <Chip key={v} label={l} selected={filter === v} onPress={() => { setLoading(true); setFilter(v); }} />
+              ))}
+            </View>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+              {SORTS.map(([v, l]) => (
+                <Chip key={v} label={l} selected={sort === v} onPress={() => { setLoading(true); setSort(v); }} />
               ))}
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.inputBg, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 12, marginBottom: 12 }}>

@@ -236,27 +236,20 @@ export default function SplitExpensesScreen({ navigation }) {
       name: `${user?.fullName || "You"} (You)`, email: user?.email || "", isSelf: true,
     }];
     const groupId = expenseForm?.group || "";
-    if (groupId) {
-      const group = groups.find((g) => idOf(g._id) === String(groupId));
-      (group?.members || []).forEach((member) => {
-        const uid = idOf(member.user);
-        const isSelf = (uid && uid === currentUserId) || (member.email && member.email.toLowerCase() === currentUserEmail);
-        if (isSelf) return;
-        const key = uid || idOf(member._id) || member.name;
-        if (!list.some((person) => person.key === key)) list.push({ key, user: uid || null, name: personName(member), email: member.email || "" });
-      });
-    } else {
-      friends.forEach((friend) => {
-        const uid = idOf(friend.friendUser);
-        const key = uid || idOf(friend._id) || friend.name;
-        if (!list.some((person) => person.key === key)) list.push({ key, user: uid || null, name: friend.name, email: friend.email || "" });
-      });
-    }
+    const group = groupId ? groups.find((g) => idOf(g._id) === String(groupId)) : null;
+    (group?.members || []).forEach((member) => {
+      const uid = idOf(member.user);
+      const isSelf = (uid && uid === currentUserId) || (member.email && member.email.toLowerCase() === currentUserEmail);
+      if (isSelf) return;
+      const key = uid || idOf(member._id) || member.name;
+      if (!list.some((person) => person.key === key)) list.push({ key, user: uid || null, name: personName(member), email: member.email || "" });
+    });
     return list;
-  }, [currentUserEmail, currentUserId, expenseForm?.group, friends, groups, user?.email, user?.fullName]);
+  }, [currentUserEmail, currentUserId, expenseForm?.group, groups, user?.email, user?.fullName]);
 
   const openNewExpense = (groupId = null) => {
-    const group = groupId ? groups.find((g) => idOf(g._id) === String(groupId)) : null;
+    const resolvedGroupId = groupId ? String(groupId) : (groups[0] ? idOf(groups[0]._id) : "");
+    const group = resolvedGroupId ? groups.find((g) => idOf(g._id) === resolvedGroupId) : null;
     const selected = [currentUserId || "currentUser"];
     if (group) {
       group.members.forEach((m) => {
@@ -264,9 +257,9 @@ export default function SplitExpensesScreen({ navigation }) {
         const key = uid || idOf(m._id) || m.name;
         if (!((uid && uid === currentUserId) || (m.email && m.email.toLowerCase() === currentUserEmail))) selected.push(key);
       });
-    } else if (friends[0]) selected.push(idOf(friends[0].friendUser) || idOf(friends[0]._id) || friends[0].name);
+    }
     setEditingExpense(null);
-    setExpenseForm({ title: "", amount: "", category: "Food & Dining", date: today(), notes: "", group: groupId ? String(groupId) : "" });
+    setExpenseForm({ title: "", amount: "", category: "Food & Dining", date: today(), notes: "", group: resolvedGroupId });
     setSplitMethod("equal");
     setSelectedKeys(selected);
     setSinglePayer(currentUserId || "currentUser");
@@ -374,9 +367,10 @@ export default function SplitExpensesScreen({ navigation }) {
   }, [amountValue, exactShares, items, percentages, ratios, selectedKeys, selectedMembers, splitMethod, tax, tip]);
 
   const saveExpense = async () => {
+    if (!expenseForm?.group) return toast.error("Select a group (2+ users) for this split expense");
     if (!expenseForm?.title.trim()) return toast.error("Enter an expense title");
     if (!Number.isFinite(amountValue) || amountValue <= 0) return toast.error("Enter a valid positive amount");
-    if (!selectedMembers.length) return toast.error("Select at least one participant");
+    if (selectedMembers.length < 2) return toast.error("Select at least 2 participants in the group");
     if (splitMethod === "exact" && Math.round(selectedMembers.reduce((s, p) => s + (Number(exactShares[p.key]) || 0), 0) * 100) !== Math.round(amountValue * 100)) return toast.error("Exact shares must add up to the expense total");
     if (splitMethod === "percentage" && Math.abs(selectedMembers.reduce((s, p) => s + (Number(percentages[p.key]) || 0), 0) - 100) > 0.05) return toast.error("Percentages must add up to 100%");
     if (splitMethod === "shares" && selectedMembers.some((p) => (Number(ratios[p.key]) || 0) <= 0)) return toast.error("Each person needs at least one share");
@@ -444,6 +438,9 @@ export default function SplitExpensesScreen({ navigation }) {
         email: newMemberEmail.trim().toLowerCase(),
       }] : []),
     ];
+    if (!editingGroup && members.length < 1) {
+      return toast.error("Add at least 1 other person so the group has 2 or more users");
+    }
     const payload = { ...groupForm, name: groupForm.name.trim(), description: groupForm.description.trim(), icon: category.icon, members };
     try {
       if (editingGroup) await client.put(API_PATHS.SPLIT.GROUPS.UPDATE(editingGroup._id), payload);
@@ -457,31 +454,63 @@ export default function SplitExpensesScreen({ navigation }) {
     }
   };
 
+  const groupPeopleFor = (groupId) => {
+    const group = groups.find((g) => idOf(g._id) === String(groupId));
+    if (!group?.members?.length) return [];
+    return group.members.map((member) => ({
+      key: idOf(member.user) || idOf(member._id) || member.name,
+      user: idOf(member.user) || null,
+      name: personName(member),
+      email: member.email || "",
+    }));
+  };
+
+  const resolveSettlementParty = (people, party, fallbackKey) => {
+    if (!party) return fallbackKey;
+    const rawKey = partyKey(party);
+    const match = people.find((person) =>
+      person.key === rawKey ||
+      (person.user && idOf(party.user) && person.user === idOf(party.user)) ||
+      (party.email && person.email?.toLowerCase() === party.email.toLowerCase()) ||
+      (party.name && person.name?.toLowerCase() === party.name.toLowerCase()),
+    );
+    return match ? match.key : fallbackKey;
+  };
+
   const openSettlement = (options = {}) => {
-    const self = currentUserId || "currentUser";
+    const targetParty = options.payer || options.payee;
+    const matchingGroup = !options.group && targetParty
+      ? groups.find((g) => (g.members || []).some((m) =>
+        (idOf(m.user) && idOf(targetParty.user) && idOf(m.user) === idOf(targetParty.user)) ||
+        (targetParty.email && m.email?.toLowerCase() === targetParty.email.toLowerCase()) ||
+        (targetParty.name && m.name?.toLowerCase() === targetParty.name.toLowerCase()),
+      ))
+      : null;
+    const groupId = options.group ? idOf(options.group._id || options.group) : (matchingGroup ? idOf(matchingGroup._id) : (groups[0] ? idOf(groups[0]._id) : ""));
+    const people = groupPeopleFor(groupId);
+    const selfPerson = people.find((p) => (p.user && p.user === currentUserId) || (p.email && p.email.toLowerCase() === currentUserEmail)) || people[0];
+    const otherPerson = people.find((p) => p.key !== selfPerson?.key) || people[1] || selfPerson;
     const amount = Number(options.amount) || 0;
-    const payer = options.payer ? partyKey(options.payer) : self;
-    const payee = options.payee ? partyKey(options.payee) : options.payer ? self : (friends[0] ? idOf(friends[0].friendUser) || idOf(friends[0]._id) : "");
-    setSettlementDefaults({ group: options.group ? idOf(options.group._id || options.group) : "", suggested: amount });
+    const payer = resolveSettlementParty(people, options.payer, selfPerson?.key || "");
+    const payee = resolveSettlementParty(people, options.payee, options.payer ? (selfPerson?.key || "") : (otherPerson?.key || ""));
+    setSettlementDefaults({ group: groupId, suggested: amount });
     setSettlementForm({ payer, payee, amount: amount ? String(amount) : "", paymentMethod: "UPI", referenceNumber: "", notes: "", date: today() });
     setSettlementOpen(true);
   };
 
   const settlementPeople = useMemo(() => {
-    if (settlementDefaults.group) {
-      const group = groups.find((g) => idOf(g._id) === settlementDefaults.group);
-      if (group?.members?.length) return group.members.map((member) => ({
-        key: idOf(member.user) || idOf(member._id) || member.name,
-        user: idOf(member.user) || null, name: member.name, email: member.email || "",
-      }));
-    }
-    return [
-      { key: currentUserId || "currentUser", user: currentUserId || null, name: `${user?.fullName || "You"} (You)`, email: user?.email || "" },
-      ...friends.map((f) => ({ key: idOf(f.friendUser) || idOf(f._id) || f.name, user: idOf(f.friendUser) || null, name: f.name, email: f.email || "" })),
-    ];
-  }, [currentUserId, friends, groups, settlementDefaults.group, user?.email, user?.fullName]);
+    if (!settlementDefaults.group) return [];
+    const group = groups.find((g) => idOf(g._id) === settlementDefaults.group);
+    return (group?.members || []).map((member) => ({
+      key: idOf(member.user) || idOf(member._id) || member.name,
+      user: idOf(member.user) || null,
+      name: personName(member),
+      email: member.email || "",
+    }));
+  }, [groups, settlementDefaults.group]);
 
   const saveSettlement = async () => {
+    if (!settlementDefaults.group) return toast.error("Select a group for this settlement");
     const payer = settlementPeople.find((p) => p.key === settlementForm?.payer);
     const payee = settlementPeople.find((p) => p.key === settlementForm?.payee);
     const amount = Number(settlementForm?.amount);
@@ -490,7 +519,7 @@ export default function SplitExpensesScreen({ navigation }) {
     setSavingSettlement(true);
     try {
       await client.post(API_PATHS.SPLIT.SETTLEMENTS.CREATE, {
-        group: settlementDefaults.group || null,
+        group: settlementDefaults.group,
         payer: { user: payer.user || null, name: cleanName(payer.name), email: payer.email },
         payee: { user: payee.user || null, name: cleanName(payee.name), email: payee.email },
         amount,
@@ -718,18 +747,6 @@ export default function SplitExpensesScreen({ navigation }) {
                     </View>
                   </Card>
                 )) : <EmptyState emoji="👥" title="No groups yet" message="Create a group for trips, home expenses, or outings." actionLabel="Create group" onAction={() => openGroupForm()} />}
-                <SectionTitle title="Balances with friends" action="View all" onAction={() => setActiveTab("friends")} />
-                {friends.length ? friends.slice(0, 4).map((friend) => (
-                  <Card key={friend._id} onPress={() => loadFriendDetail(friend)} style={{ marginBottom: 8 }}>
-                    <View style={{ flexDirection: "row", alignItems: "center" }}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: colors.text, fontWeight: "700" }}>{friend.name}</Text>
-                        <Text style={{ color: colors.sub, fontSize: 12, marginTop: 3 }}>{friend.email || "Friend"}</Text>
-                      </View>
-                      <Text style={{ color: friend.balance > 0 ? colors.success : friend.balance < 0 ? colors.danger : colors.sub, fontWeight: "800" }}>{friend.balance > 0 ? `Owes you ${inr(friend.balance)}` : friend.balance < 0 ? `You owe ${inr(-friend.balance)}` : "Settled"}</Text>
-                    </View>
-                  </Card>
-                )) : <EmptyState emoji="🫂" title="Add your friends" message="Track personal shared expenses and settle up any time." actionLabel="Add friend" onAction={() => { setFriendMode("search"); setFriendOpen(true); }} />}
                 <SectionTitle title="Recent shared expenses" action="View all" onAction={() => setActiveTab("expenses")} />
                 {expenses.length ? renderExpenseList(expenses.slice(0, 5)) : <EmptyState emoji="🧾" title="No shared expenses yet" message="Your recent shared bills will appear here." actionLabel="Add expense" onAction={() => openNewExpense()} />}
               </>
@@ -801,7 +818,7 @@ export default function SplitExpensesScreen({ navigation }) {
                       <IconButton name="trash-outline" onPress={() => setConfirmTarget({ type: "settlement", item: settlement })} color={colors.danger} />
                     </View>
                   </Card>
-                )) : <EmptyState emoji="🤝" title="No payments recorded" message="Settlements with friends and groups will appear here." actionLabel="Record payment" onAction={() => openSettlement()} />}
+                )) : <EmptyState emoji="🤝" title="No payments recorded" message="Group settlements will appear here." actionLabel="Record payment" onAction={() => openSettlement()} />}
               </>
             )}
 
@@ -872,30 +889,29 @@ export default function SplitExpensesScreen({ navigation }) {
         <Text style={{ color: colors.text, fontWeight: "700", marginBottom: 7 }}>Category</Text>
         <ChipRow>{EXPENSE_CATEGORIES.map((category) => <Chip key={category} label={category} selected={expenseForm?.category === category} onPress={() => setExpenseForm((p) => ({ ...p, category }))} />)}</ChipRow>
         <DateField label="Date" value={expenseForm?.date || today()} onChange={(value) => setExpenseForm((p) => ({ ...p, date: value }))} />
-        <Text style={{ color: colors.text, fontWeight: "700", marginBottom: 7 }}>Group (optional)</Text>
-        <ChipRow>
-          <Chip label="No group" selected={!expenseForm?.group} onPress={() => {
-            setExpenseForm((p) => ({ ...p, group: "" }));
-            setSelectedKeys([currentUserId || "currentUser"]);
-            setSinglePayer(currentUserId || "currentUser");
-            setMultiplePayers(false);
-            setPayerAmounts({});
-            setItems((previous) => previous.map((item) => ({ ...item, assignedTo: [] })));
-          }} />
-          {groups.map((group) => <Chip key={group._id} label={`${group.icon || "👥"} ${group.name}`} selected={String(expenseForm?.group) === idOf(group._id)} onPress={() => {
-            const keys = [currentUserId || "currentUser"];
-            group.members?.forEach((m) => {
-              const uid = idOf(m.user), key = uid || idOf(m._id) || m.name;
-              if (!((uid && uid === currentUserId) || (m.email && m.email.toLowerCase() === currentUserEmail))) keys.push(key);
-            });
-            setExpenseForm((p) => ({ ...p, group: idOf(group._id) }));
-            setSelectedKeys(keys);
-            setSinglePayer(currentUserId || "currentUser");
-            setMultiplePayers(false);
-            setPayerAmounts({});
-            setItems((previous) => previous.map((item) => ({ ...item, assignedTo: [] })));
-          }} />)}
-        </ChipRow>
+        <Text style={{ color: colors.text, fontWeight: "700", marginBottom: 7 }}>Group * (2+ users)</Text>
+        {groups.length ? (
+          <ChipRow>
+            {groups.map((group) => <Chip key={group._id} label={`${group.icon || "👥"} ${group.name}`} selected={String(expenseForm?.group) === idOf(group._id)} onPress={() => {
+              const keys = [currentUserId || "currentUser"];
+              group.members?.forEach((m) => {
+                const uid = idOf(m.user), key = uid || idOf(m._id) || m.name;
+                if (!((uid && uid === currentUserId) || (m.email && m.email.toLowerCase() === currentUserEmail))) keys.push(key);
+              });
+              setExpenseForm((p) => ({ ...p, group: idOf(group._id) }));
+              setSelectedKeys(keys);
+              setSinglePayer(currentUserId || "currentUser");
+              setMultiplePayers(false);
+              setPayerAmounts({});
+              setItems((previous) => previous.map((item) => ({ ...item, assignedTo: [] })));
+            }} />)}
+          </ChipRow>
+        ) : (
+          <Card style={{ marginBottom: 12 }}>
+            <Text style={{ color: colors.sub, fontSize: 13, marginBottom: 8 }}>Split expenses require a group with 2 or more users.</Text>
+            <Button title="Create group" icon="people-outline" variant="soft" onPress={() => { setExpenseOpen(false); openGroupForm(); }} />
+          </Card>
+        )}
 
         <SectionTitle title="Who paid?" />
         <ChoiceRow label="One payer" selected={!multiplePayers} onPress={() => setMultiplePayers(false)} />
@@ -948,6 +964,7 @@ export default function SplitExpensesScreen({ navigation }) {
           <Switch value={groupForm.simplifyDebts} onValueChange={(value) => setGroupForm((p) => ({ ...p, simplifyDebts: value }))} trackColor={{ true: colors.primary }} />
         </Card>
         {!editingGroup ? <>
+          <Text style={{ color: colors.sub, fontSize: 12, marginBottom: 6 }}>Groups need at least 2 users (you + at least 1 member).</Text>
           <SectionTitle title="Add existing friends" />
           {friends.map((friend) => {
             const key = idOf(friend.friendUser) || idOf(friend._id);
@@ -1006,10 +1023,30 @@ export default function SplitExpensesScreen({ navigation }) {
       </Sheet>
 
       <Sheet visible={settlementOpen} onClose={() => setSettlementOpen(false)} title="Settle up payment">
-        <Text style={{ color: colors.sub, fontSize: 13, marginBottom: 6 }}>Who paid?</Text>
-        <ChipRow>{settlementPeople.map((person) => <Chip key={person.key} label={person.name} selected={settlementForm?.payer === person.key} onPress={() => setSettlementForm((p) => ({ ...p, payer: person.key }))} />)}</ChipRow>
-        <Text style={{ color: colors.sub, fontSize: 13, marginBottom: 6 }}>Who received?</Text>
-        <ChipRow>{settlementPeople.map((person) => <Chip key={person.key} label={person.name} selected={settlementForm?.payee === person.key} onPress={() => setSettlementForm((p) => ({ ...p, payee: person.key }))} />)}</ChipRow>
+        <Text style={{ color: colors.text, fontWeight: "700", marginBottom: 7 }}>Group *</Text>
+        {groups.length ? (
+          <>
+            <ChipRow>
+              {groups.map((group) => <Chip key={group._id} label={`${group.icon || "👥"} ${group.name}`} selected={settlementDefaults.group === idOf(group._id)} onPress={() => {
+                const gid = idOf(group._id);
+                const people = groupPeopleFor(gid);
+                const selfPerson = people.find((person) => (person.user && person.user === currentUserId) || (person.email && person.email.toLowerCase() === currentUserEmail)) || people[0];
+                const otherPerson = people.find((person) => person.key !== selfPerson?.key) || people[1] || selfPerson;
+                setSettlementDefaults((prev) => ({ ...prev, group: gid }));
+                setSettlementForm((p) => ({ ...p, payer: selfPerson?.key || "", payee: otherPerson?.key || "" }));
+              }} />)}
+            </ChipRow>
+            <Text style={{ color: colors.sub, fontSize: 13, marginBottom: 6 }}>Who paid?</Text>
+            <ChipRow>{settlementPeople.map((person) => <Chip key={person.key} label={person.name} selected={settlementForm?.payer === person.key} onPress={() => setSettlementForm((p) => ({ ...p, payer: person.key }))} />)}</ChipRow>
+            <Text style={{ color: colors.sub, fontSize: 13, marginBottom: 6 }}>Who received?</Text>
+            <ChipRow>{settlementPeople.map((person) => <Chip key={person.key} label={person.name} selected={settlementForm?.payee === person.key} onPress={() => setSettlementForm((p) => ({ ...p, payee: person.key }))} />)}</ChipRow>
+          </>
+        ) : (
+          <Card style={{ marginBottom: 12 }}>
+            <Text style={{ color: colors.sub, fontSize: 13, marginBottom: 8 }}>Create a group (2+ users) before recording a settlement.</Text>
+            <Button title="Create group" icon="people-outline" variant="soft" onPress={() => { setSettlementOpen(false); openGroupForm(); }} />
+          </Card>
+        )}
         <Input label={`Amount (₹)${settlementDefaults.suggested ? ` · suggested ${inr(settlementDefaults.suggested)}` : ""}`} placeholder="0.00" keyboardType="decimal-pad" value={settlementForm?.amount || ""} onChangeText={(value) => setSettlementForm((p) => ({ ...p, amount: value }))} />
         <Text style={{ color: colors.text, fontWeight: "700", marginBottom: 7 }}>Payment method</Text>
         <ChipRow>{PAYMENT_METHODS.map((method) => <Chip key={method} label={method} selected={settlementForm?.paymentMethod === method} onPress={() => setSettlementForm((p) => ({ ...p, paymentMethod: method }))} />)}</ChipRow>
