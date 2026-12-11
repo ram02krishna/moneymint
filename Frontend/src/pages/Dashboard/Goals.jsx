@@ -8,8 +8,7 @@ import {
   LuFlag,
   LuTrophy,
   LuCalendarClock,
-  LuHandCoins,
-} from "react-icons/lu";
+  LuHandCoins, LuPartyPopper } from "react-icons/lu";
 import DashboardLayout from "../../components/layouts/DashboardLayout";
 import Modal from "../../components/layouts/Modal";
 import InfoCard from "../../components/Cards/InfoCard";
@@ -23,6 +22,7 @@ import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPath";
 import { useToast } from "../../hooks/useToast";
 import { useConfirm } from "../../hooks/useConfirm";
+import { EmojiIcon } from "../../components/ui/AppIcon";
 import {
   addThousandsSeparator,
   formatShortDate,
@@ -100,7 +100,7 @@ const Goals = () => {
       const updated = res.data.data.goal;
       setGoals((prev) => prev.map((g) => (g._id === updated._id ? updated : g)));
       if (payload.amount > 0 && updated.savedAmount >= updated.targetAmount) {
-        toast.success(`🎉 Goal reached: ${updated.title}!`);
+        toast.success(`Goal reached: ${updated.title}!`);
       } else {
         toast.success(payload.amount > 0 ? "Money added" : "Withdrawal recorded");
       }
@@ -171,15 +171,7 @@ const Goals = () => {
               <EmptyState
                 icon={<LuTarget />}
                 title="No goals yet"
-                message="Planning a trip, a new laptop or an emergency fund? Create a goal and track every rupee towards it."
-                action={
-                  <button
-                    className="add-btn add-btn-fill"
-                    onClick={() => setFormOpen(true)}
-                  >
-                    <LuPlus className="text-lg text-white" /> <span className="text-white">Create your first goal</span>
-                  </button>
-                }
+                message="Planning a trip, a new laptop or an emergency fund? Use New goal above to track every rupee towards it."
               />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
@@ -202,7 +194,7 @@ const Goals = () => {
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-12 h-12 shrink-0 rounded-2xl bg-purple-50 dark:bg-purple-900/30 flex items-center justify-center text-2xl">
-                            {g.icon || "🎯"}
+                            <EmojiIcon emoji={g.icon || "🎯"} />
                           </div>
                           <div className="min-w-0">
                             <h3 className="text-base font-bold text-gray-900 dark:text-white truncate">
@@ -210,7 +202,7 @@ const Goals = () => {
                             </h3>
                             <div className="mt-1">
                               {done ? (
-                                <span className="badge badge-green">Goal reached 🎉</span>
+                                <span className="badge badge-green"><LuPartyPopper /> Goal reached</span>
                               ) : daysLeft !== null && daysLeft <= 0 ? (
                                 <span className="badge badge-red">Past target date</span>
                               ) : daysLeft !== null ? (

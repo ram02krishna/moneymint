@@ -1,5 +1,5 @@
 import { useState, useContext } from "react";
-import { FiLock, FiUser, FiMail } from "react-icons/fi";
+import { LuLock, LuUser, LuMail } from "react-icons/lu";
 import DashboardLayout from "../../components/layouts/DashboardLayout";
 import PageHeader from "../../components/ui/PageHeader";
 import ProfilePhotoSelector from "../../components/Inputs/ProfilePhotoSelector";
@@ -11,10 +11,13 @@ import { API_PATHS } from "../../utils/apiPath";
 import uploadImage from "../../utils/uploadImage";
 import { getErrorMessage, validateEmail } from "../../utils/helper";
 
-const SectionTitle = ({ icon: Icon, children }) => (
-  <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-5 flex items-center gap-2">
-    <Icon className="text-purple-600 dark:text-purple-400" aria-hidden="true" /> {children}
-  </h2>
+const SectionTitle = ({ icon: Icon, subtitle, children }) => (
+  <div className="mb-6">
+    <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+      <Icon className="text-purple-600 dark:text-purple-400" aria-hidden="true" /> {children}
+    </h2>
+    {subtitle && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{subtitle}</p>}
+  </div>
 );
 
 const Settings = () => {
@@ -88,63 +91,83 @@ const Settings = () => {
       <div className="w-full max-w-[1400px] mx-auto">
         <PageHeader title="Settings" subtitle="Manage your profile and password." />
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <section className="card">
-            <SectionTitle icon={FiUser}>Profile Information</SectionTitle>
-            <form onSubmit={handleProfileUpdate} className="space-y-5" noValidate>
-              <ProfilePhotoSelector image={profilePic} setImage={setProfilePic} currentImage={user?.profileImageUrl} />
-              <IconField
-                label="Full Name"
-                icon={FiUser}
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Enter your full name"
-                autoComplete="name"
-              />
-              <IconField
-                label="Email Address"
-                icon={FiMail}
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email address"
-                autoComplete="email"
-              />
-              <FormAlert>{profileError}</FormAlert>
-              <button type="submit" className="btn-primary sm:!w-auto" disabled={savingProfile}>
-                {savingProfile ? "Saving..." : "Update Profile"}
-              </button>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+          <section className="card flex flex-col h-full">
+            <SectionTitle icon={LuUser} subtitle="Update your photo, display name, and email address.">
+              Profile Information
+            </SectionTitle>
+            <form onSubmit={handleProfileUpdate} className="flex flex-col flex-1 gap-5" noValidate>
+              <div className="space-y-5 flex-1">
+                <div className="flex flex-col sm:flex-row items-center gap-4 pb-1">
+                  <ProfilePhotoSelector image={profilePic} setImage={setProfilePic} currentImage={user?.profileImageUrl} />
+                  <div className="text-center sm:text-left">
+                    <p className="text-sm font-medium text-gray-900 dark:text-white">Profile Photo</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">JPG or PNG up to 5 MB</p>
+                  </div>
+                </div>
+                <IconField
+                  label="Full Name"
+                  icon={LuUser}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Enter your full name"
+                  autoComplete="name"
+                />
+                <IconField
+                  label="Email Address"
+                  icon={LuMail}
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter your email address"
+                  autoComplete="email"
+                />
+              </div>
+
+              <div className="mt-auto pt-2 space-y-3">
+                <FormAlert>{profileError}</FormAlert>
+                <button type="submit" className="btn-primary sm:!w-auto !my-0" disabled={savingProfile}>
+                  {savingProfile ? "Saving..." : "Update Profile"}
+                </button>
+              </div>
             </form>
           </section>
 
-          <section className="card">
-            <SectionTitle icon={FiLock}>Change Password</SectionTitle>
-            <form onSubmit={handleChangePassword} className="space-y-5" noValidate>
-              <PasswordField
-                label="Current Password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Enter current password"
-                autoComplete="current-password"
-              />
-              <PasswordField
-                label="New Password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="At least 8 characters"
-                autoComplete="new-password"
-              />
-              <PasswordField
-                label="Confirm New Password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Repeat the new password"
-                autoComplete="new-password"
-              />
-              <FormAlert>{passwordError}</FormAlert>
-              <button type="submit" className="btn-primary sm:!w-auto" disabled={savingPassword}>
-                {savingPassword ? "Saving..." : "Change Password"}
-              </button>
+          <section className="card flex flex-col h-full">
+            <SectionTitle icon={LuLock} subtitle="Use a strong password of at least 8 characters.">
+              Change Password
+            </SectionTitle>
+            <form onSubmit={handleChangePassword} className="flex flex-col flex-1 gap-5" noValidate>
+              <div className="space-y-5 flex-1">
+                <PasswordField
+                  label="Current Password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Enter current password"
+                  autoComplete="current-password"
+                />
+                <PasswordField
+                  label="New Password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 8 characters"
+                  autoComplete="new-password"
+                />
+                <PasswordField
+                  label="Confirm New Password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repeat the new password"
+                  autoComplete="new-password"
+                />
+              </div>
+
+              <div className="mt-auto pt-2 space-y-3">
+                <FormAlert>{passwordError}</FormAlert>
+                <button type="submit" className="btn-primary sm:!w-auto !my-0" disabled={savingPassword}>
+                  {savingPassword ? "Saving..." : "Change Password"}
+                </button>
+              </div>
             </form>
           </section>
         </div>

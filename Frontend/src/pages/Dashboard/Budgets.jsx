@@ -221,13 +221,8 @@ const Budgets = () => {
                 }
                 message={
                   counts.all === 0
-                    ? "Create your first budget to see how your spending compares to your plan."
-                    : "Try another tab, or create a new budget for this period."
-                }
-                action={
-                  <button className="add-btn add-btn-fill" onClick={openCreate}>
-                    <LuPlus className="text-lg text-white" /> <span className="text-white">New budget</span>
-                  </button>
+                    ? "Use New budget above to set your first spending limit."
+                    : "Try another tab, or use New budget above for this period."
                 }
               />
             ) : (
